@@ -1,0 +1,37 @@
+# AGENTS.md · Challenge #5: Ensamblaje autónomo del cohete
+
+Proyecto: simulador web (HTML + JS vanilla + Pyodide) de LEGO SPIKE Prime.
+Base: código del Challenge #4 (repo `Simulador_SpikePrime_IntRobotica`, commit `4c85764`).
+Enunciado completo: `Documentación/Trabajo final · Challenge #5 _ Fundamentos de Robótica.html`.
+Entrega: **1 de diciembre de 2026** · 40 puntos.
+
+## Reglas de trabajo
+- Responder y comentar en español. Identificadores de código en inglés o español según el archivo existente.
+- Sin build ni dependencias nuevas: debe seguir corriendo con `python -m http.server 8080`.
+- Ejecutar `node tests/verify_simulator.mjs` antes de cada commit y ampliar las pruebas al agregar funciones.
+- Commits pequeños con prefijo convencional (`feat(sensores): ...`).
+
+## Arquitectura existente (reutilizar, no reescribir)
+- `js/simulator-core.js`: estado del robot y del mapa.
+- `js/physics.js`: cinemática diferencial y colisiones.
+- `js/renderer.js`: vista 2D.
+- `js/python-engine.js`: intérprete Python (Pyodide) y módulos SPIKE simulados. Ya existen `from spike import ...` (clásico) y la API App 3 (`hub`, `motor`, `motor_pair`, `runloop`, `distance_sensor`, `color_sensor`).
+- `js/scenarios.js`: escenarios y programas de ejemplo.
+- `js/app.js`: UI, editor y controles.
+
+## Requisitos pendientes (prioridad según la rúbrica)
+1. **API App 3 como principal**: `async def main()` + `runloop.run(main())`, `await` en movimientos. Documentar el subconjunto admitido.
+   - `motor_pair.pair`, `move_for_degrees`, `move_for_time`, `move_tank_for_degrees`, `stop`; `motor.run_for_degrees` (manipulador, puerto C).
+2. **Sensores (12 pts)**, con puertos virtuales y ubicación dibujada en el robot, y lecturas en vivo en un panel:
+   - Color: `color_sensor.color(port.X)` lee la marca bajo el sensor.
+   - **Fuerza/tacto (no existe aún)**: módulo `force_sensor` con `pressed(port)` y `force(port)`, activo al contactar un objeto frente al punto de montaje. El robot no atraviesa obstáculos sólidos.
+   - Ultrasónico: `distance_sensor.distance(port)` en **milímetros**; devuelve **-1** si no hay lectura válida (fuera de alcance, ~2000 mm). Documentarlo.
+3. **Escenario configurable (8 pts)**: zona de salida, componentes del cohete (punta y sección), zonas de ensamblaje con marcas de color; **agregar, mover y eliminar obstáculos** con el mouse antes de ejecutar; reiniciar y repetir con la misma configuración.
+4. **Intérprete (10 pts)**: botones Ejecutar y Detener; errores con número de línea; límite de iteraciones/tiempo para ciclos; rechazo claro de llamadas no admitidas.
+5. **Misión (10 pts)**: un programa autónomo que haga 2 operaciones verificables (colocar la punta e integrar una sección) y use los 3 sensores para decidir. Al final, mostrar el **tiempo simulado** y las **operaciones logradas**.
+6. **Pruebas y optimización**: versión inicial y versión ajustada de la misión, con el mismo escenario; registrar tiempo, operaciones, contactos y errores de alineación (tabla exportable o visible en la UI).
+
+## Entregables a generar en el repo
+- `README.md`: instrucciones de ejecución y **lista de llamadas Python admitidas**.
+- `ejemplos/mision_inicial.py` y `ejemplos/mision_optimizada.py`.
+- `Documentación/Informe.md`: elementos reutilizados del Challenge #4 (mínimo 2), IA utilizada, un prompt relevante, un ajuste validado y resultados de las pruebas.

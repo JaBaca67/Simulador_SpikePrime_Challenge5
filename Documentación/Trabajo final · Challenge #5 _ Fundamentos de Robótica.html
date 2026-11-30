@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<!-- saved from url=(0121)https://uamvirtual.uam.edu.ni/grado/pluginfile.php/1327140/mod_resource/content/0/Challenge_5_Trabajo_Final_Robotica.html -->
+<html lang="es"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trabajo final · Challenge #5 | Fundamentos de Robótica</title>
+  <link rel="stylesheet" href="./Trabajo final · Challenge #5 _ Fundamentos de Robótica_files/bootstrap.min.css">
+</head>
+<body>
+  <header class="bg-primary text-white py-4">
+    <div class="container">
+      <p class="mb-2">Fundamentos de Robótica · Trabajo final</p>
+      <h1 class="mb-3">Challenge #5: Ensamblaje autónomo del cohete</h1>
+      <p class="mb-0">Modalidad en equipos · Entrega el <time datetime="2026-12-01">1 de diciembre de 2026</time> · Evaluación sumativa de <strong>40 puntos</strong></p>
+    </div>
+  </header>
+  <main class="container py-4">
+    <section class="mb-4" aria-labelledby="proposito">
+      <h2 id="proposito" class="h4">Propósito</h2>
+      <p>Amplíen el simulador del <strong>Challenge #4: Transporte de componentes espaciales</strong> con ayuda de una IA generativa de su elección. El resultado será un <strong>simulador virtual de LEGO SPIKE Prime</strong> que reciba programas Python con la sintaxis de SPIKE Prime y permita ejecutar una misión de ensamblaje en un escenario configurable. Toda la actividad se desarrolla en el simulador.</p>
+    </section>
+    <section class="mb-4" aria-labelledby="orientaciones">
+      <h2 id="orientaciones" class="h4">Orientaciones</h2>
+      <ol class="ps-4">
+        <li class="mb-3"><strong>Partan del simulador anterior.</strong> Reutilicen al menos dos elementos, como el modelo del mapa, el estado del robot o la validación de instrucciones. Documenten qué conservaron y qué adaptaron para representar SPIKE Prime.</li>
+        <li class="mb-3"><strong>Construyan un escenario interactivo.</strong> Muestren en una vista 2D la posición y orientación del robot, una zona de salida, componentes del cohete, zonas de ensamblaje y marcas de color. Permitan agregar, mover y eliminar obstáculos antes de ejecutar el programa, reiniciar el escenario y repetir una prueba con la misma configuración.</li>
+        <li class="mb-3"><strong>Incorporen un editor y un intérprete de Python.</strong> El usuario debe poder pegar o escribir código, ejecutarlo, detenerlo y ver tanto el movimiento como los errores. Definan un subconjunto documentado de la API de SPIKE Prime de LEGO Education. Como mínimo, admitan el patrón <code>async def main()</code> y <code>runloop.run(main())</code>, <code>await</code> para las operaciones que lo requieran, variables, condicionales y ciclos. Incluyan llamadas para configurar el par de motores, avanzar, girar, detenerse, accionar un motor auxiliar de manipulación y consultar los tres sensores. Validen las llamadas admitidas, informen la línea cuando sea posible y prevean un límite de ejecución para los ciclos. El programa debe controlar el robot virtual y poder reaccionar al escenario.</li>
+        <li class="mb-3"><strong>Simulen los tres sensores.</strong> Asignen puertos virtuales e indiquen su ubicación en el robot. Registren en pantalla las lecturas para comprobar cómo cambian al modificar el escenario.
+          <ul class="mt-2">
+            <li><strong>Color.</strong> Detecta la marca situada bajo el sensor. El programa puede usar el color para reconocer una zona de ensamblaje.</li>
+            <li><strong>Tacto o fuerza.</strong> Indica si el sensor está presionado al entrar en contacto con un objeto frente al punto de montaje. El robot debe respetar los obstáculos sólidos.</li>
+            <li><strong>Distancia ultrasónica.</strong> Estima la distancia, en milímetros, al obstáculo dentro del alcance frontal del sensor. Documenten cómo representan la ausencia de una lectura válida. El programa puede frenar o cambiar de rumbo antes del contacto.</li>
+          </ul>
+        </li>
+        <li class="mb-3"><strong>Programen la misión final.</strong> Inspirándose en <em>Rocket Assembly</em>, elijan dos operaciones verificables, como colocar la punta e integrar una sección del cohete. Impulsen el robot y accionen su manipulador desde un solo programa autónomo. Usen los tres sensores para tomar decisiones que se reflejen en el recorrido o en la manipulación. Muestren el tiempo simulado y las operaciones logradas al finalizar.</li>
+        <li><strong>Prueben y optimicen.</strong> Comprueben el reconocimiento de una marca de color, la reacción al contacto y la detección de un obstáculo agregado. Muevan el obstáculo y ejecuten el mismo programa para comprobar que la lectura cambia. Prueben también una instrucción no compatible. Para evaluar la optimización, comparen una versión inicial y una ajustada de la misión con el mismo escenario y registren tiempo, operaciones logradas y contactos o errores de alineación.</li>
+      </ol>
+      <ul class="mb-0">
+        <li><a href="https://assets.education.lego.com/v3/assets/blt293eea581807678a/blt02bcbffa2bf460b5/65df44a50f1d35dffdca4995/EN-US-SPIKE-Prime-Python-Programs_Feb-2024.pdf?locale=en-us">Ejemplos oficiales de Python para SPIKE Prime (LEGO Education, PDF)</a></li>
+        <li><a href="https://wro-association.org/wp-content/uploads/WRO-2025-RoboMission-Senior-Game-Rules.pdf">Misiones de referencia de Rocket Assembly (WRO, PDF)</a></li>
+      </ul>
+    </section>
+    <section class="mb-4" aria-labelledby="entrega">
+      <h2 id="entrega" class="h4">Entrega en UAM-Virtual</h2>
+      <ul class="ps-4">
+        <li class="mb-2"><strong>Simulador funcional y código fuente</strong>, con instrucciones de ejecución y una lista de las llamadas Python de SPIKE Prime admitidas.</li>
+        <li class="mb-2"><strong>Programa Python de ejemplo</strong> listo para cargar en el simulador y ejecutar la misión de ensamblaje.</li>
+        <li class="mb-2"><strong>Informe breve</strong> con los elementos reutilizados del Challenge #4, la IA utilizada, un prompt relevante, un ajuste validado por el equipo y los resultados de las pruebas.</li>
+        <li><strong>Video de demostración</strong> que muestre cómo se ingresa el código, cómo se configura un obstáculo, cómo reaccionan los tres sensores y cómo se ejecuta la misión autónoma.</li>
+      </ul>
+    </section>
+    <section aria-labelledby="rubrica">
+      <h2 id="rubrica" class="h4">Rúbrica sumativa · 40 puntos</h2>
+      <p>Cada logro tiene su propio puntaje. Se otorga el puntaje indicado cuando el logro se demuestra en el programa, el informe o el video, según corresponda.</p>
+      <div class="table-responsive">
+        <table class="table table-bordered align-top" aria-labelledby="rubrica">
+          <thead>
+            <tr>
+              <th scope="col" class="bg-primary text-white">Criterio</th>
+              <th scope="col" class="bg-primary text-white">Logros evaluables</th>
+              <th scope="col" class="bg-primary text-white text-end">Puntaje</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Continuidad y escenario configurable</th><td>Documenta al menos dos elementos adaptados del Challenge #4 (2). Representa el robot, su orientación y las zonas de ensamblaje (2). Permite agregar, mover y eliminar obstáculos y reiniciar el escenario (4).</td><td class="text-end">8</td></tr>
+            <tr><th scope="row">Compatibilidad con Python de SPIKE Prime</th><td>Permite ingresar, ejecutar y detener el programa (2). Interpreta la estructura, las variables, las condiciones y los ciclos del subconjunto definido (4). Ejecuta las llamadas documentadas de movimiento y manipulación (2). Informa errores y controla ciclos prolongados (2).</td><td class="text-end">10</td></tr>
+            <tr><th scope="row">Simulación de sensores</th><td>El sensor de color responde a las marcas (4). El sensor de tacto responde al contacto (4). El sensor ultrasónico mide la distancia a obstáculos configurables (4). Cada lectura se puede consultar desde el programa y verificar en pantalla.</td><td class="text-end">12</td></tr>
+            <tr><th scope="row">Misión, optimización y evidencia</th><td>Completa dos operaciones en una ejecución autónoma con decisiones basadas en los tres sensores (4). Registra las pruebas solicitadas y compara el antes y el después del ajuste (4). Entrega los archivos y las evidencias solicitadas (2).</td><td class="text-end">10</td></tr>
+          </tbody>
+          <tfoot>
+            <tr><th scope="row" colspan="2">Total</th><td class="text-end fw-bold">40</td></tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  </main>
+
+
+</body></html>
