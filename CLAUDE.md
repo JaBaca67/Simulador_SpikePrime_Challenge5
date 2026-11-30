@@ -2,7 +2,7 @@
 
 Este repositorio es la **entrega del Challenge #5 (trabajo final)** de Fundamentos de Robótica.
 Parte del simulador terminado en el **Challenge #4**. Ese repositorio, `C:\Simulador_SpikePrime_IntRobotica`, no se modifica.
-El primer commit (`112fce4`) es una copia exacta de su commit `4c85764`. Todo cambio posterior es trabajo del Challenge #5 y sirve como evidencia de "qué se conservó y qué se adaptó".
+El primer commit (`51be69c`) es una copia exacta de su commit `4c85764`. Todo cambio posterior es trabajo del Challenge #5 y sirve como evidencia de "qué se conservó y qué se adaptó".
 
 ## Contexto que debes cargar
 - Requisitos, plan y arquitectura: @AGENTS.md

@@ -30,8 +30,13 @@ Entrega: **1 de diciembre de 2026** · 40 puntos.
 4. **Intérprete (10 pts)**: botones Ejecutar y Detener; errores con número de línea; límite de iteraciones/tiempo para ciclos; rechazo claro de llamadas no admitidas.
 5. **Misión (10 pts)**: un programa autónomo que haga 2 operaciones verificables (colocar la punta e integrar una sección) y use los 3 sensores para decidir. Al final, mostrar el **tiempo simulado** y las **operaciones logradas**.
 6. **Pruebas y optimización**: versión inicial y versión ajustada de la misión, con el mismo escenario; registrar tiempo, operaciones, contactos y errores de alineación (tabla exportable o visible en la UI).
+   - Pruebas que pide el enunciado: reconocer una marca de color, reaccionar al contacto, detectar un obstáculo agregado, **mover ese obstáculo y repetir el mismo programa para mostrar que la lectura cambia**, y probar una instrucción no compatible.
 
 ## Entregables a generar en el repo
 - `README.md`: instrucciones de ejecución y **lista de llamadas Python admitidas**.
 - `ejemplos/mision_inicial.py` y `ejemplos/mision_optimizada.py`.
 - `Documentación/Informe.md`: elementos reutilizados del Challenge #4 (mínimo 2), IA utilizada, un prompt relevante, un ajuste validado y resultados de las pruebas.
+- **Video de demostración** (lo graba el equipo, se entrega en UAM-Virtual): cómo se ingresa el código, cómo se configura un obstáculo, cómo reaccionan los 3 sensores y cómo se ejecuta la misión autónoma. La UI debe facilitar estas escenas.
+
+## Commits
+- Autor único: el usuario. **No agregar trailers `Co-Authored-By` ni `Claude-Session`** en los mensajes de commit.
