@@ -92,23 +92,60 @@ body {
   gap: 0.6rem;
 }
 
-.brand-badge {
-  padding: 0.22rem 0.48rem;
-  background: var(--accent);
-  color: #0b0c0f;
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 0.74rem;
-  letter-spacing: 0.06em;
-  border-radius: 3px;
+/* Placa blanca con los logos: los PNG tienen fondo blanco y la UI es oscura */
+.brand-plate {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 38px;
+  padding: 3px 0.55rem;
+  background: #ffffff;
+  border-radius: 6px;
+  box-shadow: inset 0 -3px 0 #ffd500; /* amarillo SPIKE */
+  flex-shrink: 0;
+}
+
+.brand-logo {
+  display: block;
+  width: auto;
+}
+
+.brand-logo-edu { height: 22px; }
+.brand-logo-spike { height: 30px; }
+
+.brand-divider {
+  width: 1px;
+  height: 24px;
+  background: #d0d4dc;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  min-width: 0;
 }
 
 .brand-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 0.96rem;
+  font-size: 0.9rem;
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.brand-note {
+  margin: 0;
+  font-size: 0.66rem;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .brand-text { display: none; }
+  .brand-logo-edu { height: 18px; }
+  .brand-logo-spike { height: 26px; }
 }
 
 .scenario-tabs {

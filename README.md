@@ -1,4 +1,8 @@
-# ORBITAL STUDIO · Simulador SPIKE Prime & Challenge #4
+<p align="center"><img src="assets/marca/lego-education-spike.png" alt="LEGO Education SPIKE" height="150"></p>
+
+# Simulador SPIKE Prime · Challenge #5: Ensamblaje autónomo del cohete
+
+> **Proyecto académico no oficial** (Fundamentos de Robótica). No está afiliado, patrocinado ni respaldado por LEGO Group. LEGO, LEGO Education y SPIKE son marcas registradas de LEGO Group; los logotipos se usan solo con fines educativos de identificación.
 
 Simulador web interactivo de robótica móvil en **HTML, CSS y JavaScript** con ejecución real de **Python 3 en el navegador (Pyodide)**, **físicas 2D**, **garra mecánica articulada** y soporte completo para las APIs de **LEGO Education SPIKE Prime** y la evaluación del **Challenge #4**.
 
