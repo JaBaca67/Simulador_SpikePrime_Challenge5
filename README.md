@@ -4,124 +4,179 @@
 
 > **Proyecto académico no oficial** (Fundamentos de Robótica). No está afiliado, patrocinado ni respaldado por LEGO Group. LEGO, LEGO Education y SPIKE son marcas registradas de LEGO Group; los logotipos se usan solo con fines educativos de identificación.
 
-Simulador web interactivo de robótica móvil en **HTML, CSS y JavaScript** con ejecución real de **Python 3 en el navegador (Pyodide)**, **físicas 2D**, **garra mecánica articulada** y soporte completo para las APIs de **LEGO Education SPIKE Prime** y la evaluación del **Challenge #4**.
+Simulador web de LEGO SPIKE Prime hecho con **HTML, CSS y JavaScript**. Ejecuta **Python 3 real en el navegador con Pyodide** y usa la sintaxis de la **API de SPIKE App 3** (`async def main()` + `runloop.run(main())`). El robot tiene dos motores de tracción, una garra y tres sensores: color, fuerza y ultrasónico. La misión consiste en integrar una sección del cohete en la plataforma y colocar la punta encima, en una mesa con obstáculos que se editan con el mouse.
+
+Este proyecto parte del simulador del Challenge #4 (repositorio `Simulador_SpikePrime_IntRobotica`, commit `4c85764`). El primer commit de este repositorio (`51be69c`) es una copia exacta de ese commit. Lo que se conservó y lo que se adaptó está en [`Documentación/Informe.md`](Documentación/Informe.md).
 
 ---
 
-## 1. Requisitos previos
+## 1. Cómo ejecutarlo
 
-Para ejecutar el simulador de forma autónoma en tu computadora solo necesitas:
+Requisitos: un navegador moderno, **Python 3** (solo para el servidor local) y **conexión a internet** la primera vez, para descargar Pyodide desde jsDelivr.
 
-- Un navegador web moderno (Chrome, Edge, Firefox o Safari).
-- **Conexión a internet** (necesaria para que el navegador cargue **Pyodide / Python 3** al abrir la página).
-- **Python 3** instalado (opcional, para iniciar un servidor web local en 1 comando).
-- **Node.js** (opcional, únicamente si deseas correr las pruebas automáticas desde la terminal).
+```bash
+cd Simulador_SpikePrime_Challenge5
+python -m http.server 8080
+```
 
----
+Abre **http://localhost:8080**. El simulador inicia en el escenario **Cohete C#5** con la misión inicial cargada.
 
-## 2. Cómo ejecutarlo paso a paso (muy sencillo)
+> Usa el servidor local. Las misiones se leen desde `ejemplos/*.py`, y el navegador no permite esa lectura si abres `index.html` con doble clic.
 
-### Opción A · Con servidor local (Recomendado)
-
-1. **Descarga o clona el repositorio:**
-   ```bash
-   git clone https://github.com/JaBaca67/Simulador_SpikePrime_IntRobotica.git
-   cd Simulador_SpikePrime_IntRobotica
-   ```
-2. **Abre una terminal en la carpeta del proyecto e inicia el servidor web:**
-   ```bash
-   python -m http.server 8080
-   ```
-   > Si en Windows el comando `python` no funciona, prueba con `py -m http.server 8080`.
-3. **Abre tu navegador** y entra a esta dirección:
-   ```text
-   http://localhost:8080
-   ```
-4. **Espera 2 a 4 segundos** la primera vez para que se descargue Python 3 en el navegador y presiona **Ejecutar**.
-
-### Opción B · Abriendo el archivo directamente (Sin terminal)
-
-1. Abre la carpeta del proyecto en tu explorador de archivos.
-2. Haz doble clic en el archivo **`index.html`**.
-3. Se abrirá automáticamente en tu navegador predeterminado y podrás empezar a usarlo al instante.
-
-> **Nota sin internet:** Si abres el simulador sin conexión a internet, el modo **Rúbrica AST** sigue funcionando mediante el respaldo local en JavaScript, aunque el modo **Python 3 Real** requiere red para cargar Pyodide.
-
----
-
-## 3. Cómo usar el simulador
-
-### Paso 1 · Elige un escenario (barra superior)
-- **Oficial 5×5:** Escenario de la rúbrica oficial (inicio en `(1, 1)`, módulo en `(1, 3)`, obstáculos en `(2, 3)` y `(4, 2)`, entrega en `(3, 4)` y `8` unidades de energía).
-- **Escombros 6×6:** Pista con más obstáculos para probar el sensor ultrasónico (`DistanceSensor`).
-- **Modular 7×7:** Escenario amplio para rutinas con giroscopio y sensor de color.
-- **Personalizado:** Haz clic en las celdas del tablero para agregar o quitar obstáculos, cambiar inicio, módulo, entrega, energía o generar un mapa **Aleatorio**.
-
-### Paso 2 · Elige el modo de Python (arriba a la derecha)
-- **Python 3 Real (por defecto):** Entorno libre con código Python real de un Hub **SPIKE Prime**:
-  - **API Clásica:** `from spike import PrimeHub, MotorPair, Motor, DistanceSensor, ColorSensor`
-  - **API SPIKE App 3 (`async`):** `from hub import port, light_matrix, motion_sensor` + `import motor, motor_pair, distance_sensor, runloop`
-  - Puedes usar variables, `for`, `while`, `if`, `def`, `print()` y botones de **Ayudas SPIKE** (`Plantilla básica`, `+ motores.move()`, `+ girar 90°`, `+ garra (Motor C)`, `+ while sonar`).
-  - Solo acepta código que correría en un Hub real. Las funciones simplificadas (`mover()`, `recoger()`, `entregar()`, `avanzar()`, `girar_derecha()`, `abrir_garra()`, etc.) y el módulo `spike_orbital` **no existen** en este modo: si se usan, la misión se detiene en esa línea con un mensaje que sugiere la instrucción SPIKE equivalente (por ejemplo `motores.move(20, "cm", speed=50)`).
-- **Rúbrica AST:** Validador estricto con `ast.parse()` de Python antes de mover el robot. Acepta únicamente `mover("norte"|"sur"|"este"|"oeste")`, `recoger()` y `entregar()`.
-
-### Paso 3 · Escribe o carga un programa y ejecútalo
-1. Al abrir el simulador aparece **`SPIKE 0. Plantilla básica (Hub real)`**, lista para escribir tu código o probar tu primer movimiento.
-2. También puedes elegir cualquiera de los ejemplos (`SPIKE 1` a `SPIKE 4`) o los casos oficiales en el menú desplegable de la derecha y pulsar **Cargar**.
-3. Presiona **Ejecutar** (o `Ctrl + Enter`) para ver la simulación física completa, o **Paso** para avanzar instrucción por instrucción.
-4. Usa **Reiniciar** para volver al estado inicial antes de otra prueba.
-
-### Paso 4 · Modo Pantalla Completa (Videojuego) y Control Manual
-- **Pantalla Completa:** Pulsa **Pantalla Completa** (arriba a la derecha) para ampliar el tablero al máximo. Desde la barra flotante superior puedes cambiar de mapa, cambiar de modo, ejecutar/pausar, activar **WASD** o abrir el editor flotante con **Código** (`Esc` o **Salir** para volver).
-- **Control Manual (WASD):** Pulsa **Control Manual (WASD)** debajo del tablero para conducir el rover manualmente con físicas 2D usando `W` / `A` / `S` / `D` (o flechas) y presiona **`Espacio`** para abrir/cerrar la garra, recoger el módulo y entregarlo en la zona de ensamblaje.
-
----
-
-## 4. Cómo probar automáticamente los 7 casos oficiales + SPIKE Prime
-
-Si quieres verificar por tu cuenta que toda la lógica matemática, física y de rúbrica funciona correctamente:
-
-### Desde la propia interfaz web (sin consola)
-1. Abre la pestaña **Pruebas Challenge #4** en la parte inferior derecha.
-2. Haz clic en **Ejecutar los 7 casos**.
-3. El simulador evaluará los 6 casos oficiales + el caso de misión incompleta con `ast.parse()` real y mostrará **PASS** en verde para cada uno.
-
-### Desde la terminal (suite automatizada)
-Asegúrate de tener **Python 3** y **Node.js** instalados y ejecuta en la carpeta del proyecto:
+Pruebas automáticas (requieren Node.js 18 o superior y Python 3 en el PATH):
 
 ```bash
 node tests/verify_simulator.mjs
 ```
 
-Esta prueba verifica automáticamente:
-- Los **6 casos oficiales** y el caso adicional de **Misión incompleta** con `ast.parse()` real.
-- Reglas estrictas de rechazo (argumentos con nombre, dirección inválida, bucles en Modo Rúbrica, error de sintaxis).
-- Los **5 programas reales de SPIKE Prime** (`SPIKE 0` a `SPIKE 4`) con `MotorPair`, `Motor('C')`, `DistanceSensor`, `ColorSensor`, `PrimeHub` y `runloop`.
+## 2. Cómo usarlo
 
----
+1. **Escenario.** Pestaña **Cohete C#5**. La mesa mide 1600 × 1000 mm y la regla está en milímetros. Contiene:
+   - **Zona de salida:** azul.
+   - **Sección del cohete:** sobre la marca amarilla.
+   - **Punta:** sobre la marca roja.
+   - **Plataforma de ensamblaje:** verde.
+   - **Obstáculos:** bloques de 160 mm.
+2. **Configurar obstáculos (antes de ejecutar).** Usa la barra **OBSTÁCULOS** bajo la mesa:
+   - **Mover:** arrastra un obstáculo. Se ajusta en pasos de 20 mm y muestra su posición en mm.
+   - **Agregar:** haz clic en un lugar libre de la mesa.
+   - **Eliminar:** haz clic sobre el obstáculo, o clic derecho en cualquier modo.
+   - **Mapa original:** restaura los obstáculos iniciales.
 
-## 5. Estructura del proyecto
+   Mientras arrastras, el panel de sensores se actualiza en vivo. No se permite tapar la zona de salida.
+3. **Programa.** Escribe o pega código en el editor, o elige una plantilla y pulsa **Cargar**. Plantillas disponibles:
+   - Misión inicial y misión optimizada.
+   - Prueba 1 · Marca de color.
+   - Prueba 2 · Contacto.
+   - Prueba 3 · Obstáculo ultrasónico.
+   - Prueba 4 · Instrucción no admitida.
+   - Prueba 5 · Ciclo infinito.
+4. **Ejecutar / Detener / Reiniciar.**
+   - **Ejecutar** (o `Ctrl+Enter`) valida y simula el programa, y luego reproduce el recorrido resaltando cada línea.
+   - **Detener** interrumpe la reproducción y deja el robot donde está.
+   - **Reiniciar** vuelve el robot a la salida **conservando los obstáculos**, para repetir la prueba con la misma configuración.
+5. **Lecturas en vivo.** La franja superior muestra:
+   - La posición en mm y el rumbo.
+   - El tiempo simulado.
+   - El color (puerto E).
+   - La fuerza (puerto F).
+   - La distancia (puerto D).
+   - Las operaciones logradas.
 
-- [`index.html`](index.html): Punto de entrada principal y estructura de la interfaz.
-- [`styles.css`](styles.css): Estilos del tema orbital oscuro, editor de código y modo pantalla completa.
-- [`js/scenarios.js`](js/scenarios.js): Mapas predefinidos, plantillas SPIKE Prime y los 7 casos de prueba oficiales.
-- [`js/simulator-core.js`](js/simulator-core.js): Máquina de estados determinista, reglas de energía, colisiones y evaluación.
-- [`js/python-engine.js`](js/python-engine.js): Integración con **Pyodide (Python 3)**, módulos simulados reales de SPIKE Prime (`spike`, `hub`, `motor`, `motor_pair`, `distance_sensor`, `color_sensor`, `runloop`) y validador `ast.parse()`.
-- [`js/physics.js`](js/physics.js): Motor de físicas 2D, cinemática diferencial, detección de colisiones y actuador de la garra.
-- [`js/renderer.js`](js/renderer.js): Renderizado en Canvas 2D del tablero, rover, obstáculos, módulo y pinzas articuladas.
-- [`js/app.js`](js/app.js): Controlador de interfaz, resaltado de sintaxis Python, teleoperación WASD y pantalla completa.
-- [`tests/verify_simulator.mjs`](tests/verify_simulator.mjs): Suite de verificación automatizada en Node + Python 3.
+   En la mesa, el haz azul es el ultrasónico, el émbolo frontal se pone rojo al presionarse y el anillo del sensor de color toma el color detectado.
+6. **Resultado.** Al terminar se muestran el **tiempo simulado**, las **operaciones logradas (n/2)**, los contactos con obstáculos y los errores de alineación. La pestaña **Bitácora** lista cada acción con su línea, posición en mm y tiempo.
+7. **Pruebas C#5.** Cada ejecución en el escenario del cohete se registra con los obstáculos usados. **Comparar inicial vs optimizada** ejecuta ambas versiones en el escenario actual. **Exportar CSV** descarga la tabla.
 
----
+## 3. Robot virtual y puertos
 
-## 6. Evidencia de los casos oficiales (Challenge #4)
+| Puerto | Dispositivo | Ubicación en el robot (desde el centro) |
+|---|---|---|
+| A | Motor grande izquierdo (tracción) | Lado izquierdo, rueda de 56 mm |
+| B | Motor grande derecho (tracción) | Lado derecho |
+| C | Motor mediano de la garra | Frente; mordazas a 110 mm del centro |
+| D | Sensor ultrasónico (distancia) | Frente, 72 mm adelante |
+| E | Sensor de color (mira al piso) | Frente, 60 mm adelante |
+| F | Sensor de fuerza (tacto) | Punta frontal, 84 mm adelante |
 
-| Caso | Código ingresado | Resultado esperado | Resultado observado |
-|---|---|---|---|
-| **1. Entrega exitosa** | `mover("este")` ×2, `recoger()`, `mover("este")`, `mover("sur")` ×2, `entregar()` | Misión completada en (3, 4), energía 3, módulo entregado | **Misión completada** en `(3, 4)`, `3` unidades de energía, módulo `entregado` |
-| **2. Choque con obstáculo** | `mover("este")` ×2, `recoger()`, `mover("sur")` | Detenida en línea 4 por obstáculo en (2, 3). Robot en (1, 3), energía 6, a bordo | **Misión detenida por error** en línea `4` (`Hay un obstáculo en (2, 3)`), robot en `(1, 3)`, energía `6`, módulo `a bordo` |
-| **3. Salida del mapa** | `mover("norte")` | Detenida en línea 1 por salida del mapa. Robot en (1, 1), energía 8, disponible | **Misión detenida por error** en línea `1` (`Salida del mapa hacia (0, 1)`), robot en `(1, 1)`, energía `8`, módulo `disponible` |
-| **4. Entrega sin carga** | `mover("este")` ×3, `mover("sur")` ×2, `entregar()` | Detenida en línea 6. Robot en (3, 4), energía 3, sin módulo a bordo | **Misión detenida por error** en línea `6` (sin módulo a bordo), robot en `(3, 4)`, energía `3`, módulo `disponible` |
-| **5. Energía agotada** | `mover("este")` / `mover("oeste")` alternados (9 líneas) | Detenida en línea 9 por falta de energía. Robot en (1, 1), energía 0, disponible | **Misión detenida por error** en línea `9` (`Falta de energía`), robot en `(1, 1)`, energía `0`, módulo `disponible` |
-| **6. Instrucción desconocida** | `mover("este")`, `volar()` | Código rechazado en línea 2. No ejecuta acciones; estado inicial intacto | **Misión detenida por error** (validación `ast.parse` en línea `2`: `Instrucción desconocida: volar()`), robot en `(1, 1)`, energía `8`, módulo `disponible` |
-| **7. Misión incompleta** | `mover("este")` | Misión incompleta en (1, 2), energía 7, módulo disponible | **Misión incompleta** en `(1, 2)`, `7` unidades de energía, módulo `disponible` |
+Constantes físicas: 360° de rueda equivalen a 176 mm de avance. Con `move_tank_for_degrees(PAR, 180, v, -v)` el robot gira 90° en el sitio.
+
+## 4. Llamadas Python admitidas
+
+El simulador admite el **subconjunto** de la API de SPIKE App 3 descrito abajo. Lo demás de Python también funciona: variables, `if/elif/else`, `while`, `for`, funciones, `async def`/`await`, listas, diccionarios, `print` y `import math`. Cualquier llamada de SPIKE que no aparezca en esta lista **se rechaza indicando la línea**, por ejemplo: `Llamada no admitida: motor_pair.volar no está admitida por el simulador`.
+
+### Estructura
+
+```python
+from hub import port, light_matrix
+import motor, motor_pair, runloop
+import color, color_sensor, distance_sensor, force_sensor
+
+async def main():
+    motor_pair.pair(motor_pair.PAIR_1, port.A, port.B)
+    ...
+
+runloop.run(main())
+```
+
+### Módulos y funciones
+
+| Módulo | Llamadas | Notas |
+|---|---|---|
+| `hub` | `port.A … port.F`, `light_matrix.write(txt)`, `light_matrix.show_image(img)`, `light_matrix.clear()`, `motion_sensor.tilt_angles()`, `motion_sensor.reset_yaw(ang)`, `sound.beep(f, ms)` | `tilt_angles()` devuelve décimas de grado (yaw, 0, 0). |
+| `runloop` | `run(main())`, `await sleep_ms(ms)`, `await until(funcion)` | `sleep_ms` avanza el tiempo simulado. |
+| `motor_pair` | `pair(par, izq, der)`, `move(par, steering, velocity=)`, `move_tank(par, vi, vd)`, `stop(par)`, `await move_for_degrees(par, grados, steering, velocity=)`, `await move_for_time(par, ms, steering, velocity=)`, `await move_tank_for_degrees(par, grados, vi, vd)`, `await move_tank_for_time(par, vi, vd, ms)` | Velocidades en °/s. `move` y `move_tank` son continuos hasta `stop`. `steering` va de -100 a 100. |
+| `motor` | `await run_for_degrees(p, grados, vel)`, `await run_for_time(p, ms, vel)`, `await run_to_absolute_position(p, pos, vel)`, `run(p, vel)`, `stop(p)`, `relative_position(p)`, `reset_relative_position(p, pos)`, `absolute_position(p)`, `velocity(p)` | En el puerto C mueve la garra: un ángulo positivo la cierra y uno negativo la abre. |
+| `force_sensor` | `pressed(p)`, `force(p)`, `raw(p)` | `force` en **decinewtons (0–100)**. Se activa cuando un objeto sólido toca la punta frontal. |
+| `distance_sensor` | `distance(p)` | En **milímetros**. Devuelve **-1** cuando no hay lectura válida (ver abajo). |
+| `color_sensor` | `color(p)`, `reflection(p)`, `rgbi(p)` | `color` devuelve una constante del módulo `color`. |
+| `color` | `BLACK 0, MAGENTA 1, VIOLET 2, BLUE 3, AZURE 4, TURQUOISE 5, GREEN 6, YELLOW 7, ORANGE 8, RED 9, WHITE 10, UNKNOWN -1` | El tapete se lee `WHITE`. Fuera de la mesa se lee `BLACK`. |
+
+También se acepta la **API clásica** `from spike import PrimeHub, MotorPair, Motor, DistanceSensor, ColorSensor, ForceSensor`, heredada del Challenge #4. Incluye `MotorPair.start/stop`, `ForceSensor.is_pressed()` y `get_force_newton()`, y `DistanceSensor.get_distance_cm()`, que devuelve `None` sin lectura. Recomendamos la API App 3 por ser la principal del Challenge #5.
+
+### Ausencia de lectura del ultrasónico
+
+`distance_sensor.distance(port.D)` mide en línea recta desde el sensor hasta el primer obstáculo o pieza del cohete. Devuelve **-1** cuando:
+
+- no hay nada al frente;
+- el objeto está a **más de 2000 mm**;
+- el objeto está a **menos de 40 mm**, demasiado cerca para el eco.
+
+Los bordes de la mesa son bajos y el haz no los detecta, como en una mesa WRO. Por eso un programa debe comprobar `d != -1` antes de comparar distancias.
+
+### Reglas de la simulación
+
+- **Obstáculos sólidos:** si el robot los toca, se detiene sin atravesarlos y suma un **contacto**. El programa continúa, y el sensor de fuerza queda presionado si el contacto fue frontal.
+- **Garra:** al cerrarse sujeta la pieza que tenga entre las mordazas.
+- **Plataforma:** al abrir la garra sobre la plataforma, la pieza cuenta si queda a **60 mm o menos** de su centro. Fuera de esa tolerancia, o si se pone la punta sin la sección debajo, se registra un **error de alineación**.
+- **Operaciones:** 1) sección integrada; 2) punta colocada sobre la sección.
+- **Límites:** **200 000 líneas ejecutadas** y **300 s de tiempo simulado**. Un ciclo sin salida se detiene con un mensaje y la línea donde estaba. Cada lectura de sensor consume 10 ms simulados mientras los motores están en marcha.
+- Las órdenes bloqueantes (`await …for_degrees`, garra) detienen un `move` continuo que estuviera activo.
+
+## 5. Misión y optimización
+
+- [`ejemplos/mision_inicial.py`](ejemplos/mision_inicial.py) usa los tres sensores:
+  - **Fuerza:** avanza hasta tocar la sección.
+  - **Ultrasónico:** decide si rodea el obstáculo.
+  - **Color:** se detiene al ver el verde.
+- [`ejemplos/mision_optimizada.py`](ejemplos/mision_optimizada.py) es la misma estrategia con tres ajustes:
+  - Velocidad alta, con frenado cuando el ultrasónico ve la pieza cerca.
+  - Desvío calculado con la distancia medida.
+  - Avance de 50 mm tras ver el verde para centrar la pieza.
+
+  Además, se detiene si choca antes de llegar a la plataforma.
+
+Resultados en el escenario original (un obstáculo en 900, 500 mm), obtenidos con `node tests/verify_simulator.mjs` y con el botón **Comparar inicial vs optimizada**:
+
+| Versión | Tiempo simulado | Operaciones | Contactos | Errores de alineación | Desvío total |
+|---|---:|---:|---:|---:|---:|
+| Inicial | 31.96 s | 2/2 | 0 | 0 | 97 mm |
+| Optimizada | 18.21 s | 2/2 | 0 | 0 | 5 mm |
+
+Las pruebas con el obstáculo en otras posiciones están en el informe.
+
+## 6. Estructura
+
+```text
+index.html                 Interfaz (punto de entrada)
+styles.css                 Estilos
+js/scenarios.js            Escenarios (incluye "cohete") y programas de ejemplo
+js/python-engine.js        Intérprete: Pyodide + módulos SPIKE simulados, sensores, tiempo y límites
+js/physics.js              Animación, estado visual y réplica JS de los sensores (lecturas en vivo)
+js/renderer.js             Vista 2D: mesa, robot SPIKE, sensores, piezas y editor
+js/simulator-core.js       Modelo de mapa y estado heredado del Challenge #4 (modo Rúbrica AST)
+js/app.js                  Editor, controles, editor de obstáculos y registro de pruebas
+ejemplos/                  Misión inicial y optimizada
+tests/verify_simulator.mjs Pruebas automáticas (Challenge #4 y #5)
+Documentación/             Enunciados, contexto del Challenge #4 e informe
+```
+
+## 7. Funciones conservadas del Challenge #4
+
+Siguen disponibles:
+
+- Los escenarios de cuadrícula (Oficial 5×5, Escombros, Modular y Personalizado).
+- El modo **Rúbrica AST** con los 7 casos oficiales, en la pestaña *Pruebas Challenge #4*.
+- La teleoperación con WASD.
+- El modo de pantalla completa.
+
+Las pruebas automáticas siguen verificando esos casos.

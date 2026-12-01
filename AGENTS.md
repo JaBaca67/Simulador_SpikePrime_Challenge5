@@ -19,7 +19,17 @@ Entrega: **1 de diciembre de 2026** · 40 puntos.
 - `js/scenarios.js`: escenarios y programas de ejemplo.
 - `js/app.js`: UI, editor y controles.
 
-## Requisitos pendientes (prioridad según la rúbrica)
+## Estado (2026-11-30)
+Implementado y probado (`node tests/verify_simulator.mjs`): requisitos 1 a 6 y los entregables README.md, ejemplos/ e Informe.md.
+Pendiente del equipo: nombres en el informe, explicar el ajuste con sus palabras y grabar el video de demostración.
+Mejora opcional: elegir el lado del desvío con el ultrasónico (ver Informe §5.3).
+
+Notas de arquitectura del Challenge #5:
+- El escenario `cohete` (`challenge5: true`) activa obstáculos sólidos sin abortar, tiempo simulado, piezas y plataforma.
+- La geometría de sensores está duplicada en `python-engine.js` (constantes FORCE_TIP, DIST_OFFSET...) y en `physics.js` (`SENSOR_GEOMETRY`) para las lecturas en vivo. Si cambias una, cambia la otra (hay prueba de paridad).
+- El código Python vive dentro de un template literal de JS: no usar comillas invertidas, `${` ni barras invertidas.
+
+## Requisitos (prioridad según la rúbrica)
 1. **API App 3 como principal**: `async def main()` + `runloop.run(main())`, `await` en movimientos. Documentar el subconjunto admitido.
    - `motor_pair.pair`, `move_for_degrees`, `move_for_time`, `move_tank_for_degrees`, `stop`; `motor.run_for_degrees` (manipulador, puerto C).
 2. **Sensores (12 pts)**, con puertos virtuales y ubicación dibujada en el robot, y lecturas en vivo en un panel:

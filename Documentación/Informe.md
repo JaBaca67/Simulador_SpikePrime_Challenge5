@@ -1,0 +1,123 @@
+# Informe · Challenge #5: Ensamblaje autónomo del cohete
+
+**Curso:** Fundamentos de Robótica · **Entrega:** 1 de diciembre de 2026
+**Equipo:** _[completar con los nombres de los integrantes]_
+**Repositorio:** https://github.com/JaBaca67/Simulador_SpikePrime_Challenge5
+
+## 1. Resumen
+
+Ampliamos el simulador del Challenge #4 hasta convertirlo en un simulador de LEGO SPIKE Prime que:
+
+- ejecuta programas Python con la sintaxis de **SPIKE App 3**;
+- simula **tres sensores** con puertos virtuales: color (E), fuerza (F) y ultrasónico (D);
+- permite **agregar, mover y eliminar obstáculos con el mouse** antes de ejecutar;
+- corre una misión autónoma con **dos operaciones verificables**: integrar la sección del cohete en la plataforma y colocar la punta sobre ella.
+
+Al terminar muestra el tiempo simulado y las operaciones logradas, y registra cada ejecución para comparar versiones.
+
+## 2. Elementos reutilizados del Challenge #4
+
+El primer commit del repositorio (`51be69c`) es una copia exacta del simulador del Challenge #4 (commit `4c85764`). Todo cambio posterior es trabajo del Challenge #5.
+
+| Elemento del Challenge #4 | Qué se conservó | Qué se adaptó para SPIKE Prime |
+|---|---|---|
+| **Cinemática diferencial** (`_drive_differential` en `js/python-engine.js`) | Ruedas de 17,6 cm de circunferencia; un giro de 180° de rueda equivale a 90° de robot; la posición se integra en el tiempo. | Integración a 120 Hz con un **reloj de tiempo simulado**. Movimiento **continuo** (`motor_pair.move` hasta `stop`). Los choques **detienen** al robot sin abortar el programa. |
+| **Modelo del mapa** (`SCENARIOS`, filas × columnas, obstáculos) | Coordenadas fila/columna con celdas de 200 mm, lista de obstáculos y punto de salida. | Escenario `cohete` de 1600 × 1000 mm. Las posiciones **admiten decimales**, por lo que los obstáculos se mueven en pasos de 20 mm. Se agregaron marcas de color, piezas del cohete y plataforma. |
+| **Estado del robot y registro de acciones** (`_push_step`, bitácora, fotogramas) | Cada orden genera un paso con línea, acción, resultado y fotogramas para animarlo. | Cada paso guarda además el tiempo simulado, la posición en mm y las lecturas de los sensores, que se muestran en vivo. |
+| **Validación de instrucciones** (`_explicar_error`, rechazo de la API simplificada) | Mensajes de error con número de línea; rechazo de `mover()` y del resto de la API simplificada. | Rechazo de **cualquier llamada SPIKE no documentada**, por ejemplo `motor_pair.volar`, y de módulos inexistentes. Se agregaron límites de 200 000 líneas y 300 s simulados para los ciclos. |
+| **Interfaz** (editor con números de línea, resaltado de la línea activa, animación, Paso/Reiniciar) | Editor, barra de ejecución, bitácora, modo de pantalla completa y casos del Challenge #4. | Botón **Detener**, panel de sensores, editor de obstáculos, robot SPIKE dibujado con sus puertos y pestaña **Pruebas C#5**. |
+
+## 3. IA utilizada
+
+- **Herramienta:** Claude Code (Anthropic, modelo Claude Opus 5.5), ejecutado en la carpeta del proyecto. Leyó el enunciado y el código del Challenge #4, propuso el diseño, programó, ejecutó las pruebas y redactó este informe con nosotros. _[Si el equipo también usó Codex u otra IA, agregarla aquí.]_
+- **Forma de trabajo:** la IA propuso opciones y el equipo decidió. Algunas decisiones del equipo:
+  - Usar los logotipos oficiales con un aviso de proyecto académico no afiliado.
+  - Publicar el repositorio con un único autor.
+  - Priorizar sensores, editor de obstáculos y misión.
+
+### Prompt relevante
+
+Prompt enviado a Claude Code para iniciar el trabajo, con el enunciado adjunto:
+
+> analiza las indicaciones del challengue 5 y revisa si ya se lanzo un repositorio publico en github para que empecemos a trabajar.
+
+Prompt que inició la implementación de sensores, misión e interfaz:
+
+> Bueno ahora continua con la lista de que haceres para ir mejorando el proyecto
+
+Antes de este último, la IA había entregado una tabla de pendientes ordenada según la rúbrica. La lista de requisitos que guía el trabajo está en `AGENTS.md`.
+
+## 4. Ajuste validado por el equipo
+
+**Problema observado.** En la versión inicial, el robot se detiene apenas el sensor de color ve el verde. La pieza queda **48 mm** (sección) y **49 mm** (punta) antes del centro de la plataforma. Entra en la tolerancia de 60 mm, pero por poco.
+
+**Causa.** El sensor de color está 60 mm delante del centro del robot y la pieza sujeta está a 110 mm. Cuando el sensor cruza el borde de la marca verde, que está a 100 mm del centro de la plataforma, la pieza queda 50 mm antes del centro: 100 − (110 − 60) = 50.
+
+**Ajuste.** Después de detectar el verde, el robot avanza 50 mm más a velocidad lenta (`CENTRAR_MM = 50` en `mision_optimizada.py`).
+
+**Validación.** En el escenario original, el desvío total bajó de **97 mm a 5 mm** (1 mm la sección y 4 mm la punta) sin agregar contactos. La comprobación automática está en `tests/verify_simulator.mjs` ("Misión 2/2"). Con el obstáculo en otras posiciones el desvío también bajó: de 99 a 10 mm sin obstáculo y de 97 a 13 mm con el obstáculo más cerca.
+
+_[El equipo debe explicar aquí, con sus palabras, por qué el ajuste funciona y cómo lo comprobó en el simulador.]_
+
+## 5. Resultados de las pruebas
+
+Todas las pruebas se pueden repetir:
+
+- con las plantillas del simulador (grupo *Challenge #5 · Cohete*), o
+- con `node tests/verify_simulator.mjs`, que ejecuta el mismo intérprete en CPython.
+
+### 5.1 Pruebas solicitadas en el enunciado
+
+| Prueba | Cómo se hizo | Resultado observado |
+|---|---|---|
+| Reconocimiento de una marca de color | Plantilla *Prueba 1*: avanzar hasta `color.YELLOW`. | Lee `color.BLUE` (3) en la salida y se detiene sobre la marca amarilla, con lectura `color.YELLOW` (7). |
+| Reacción al contacto | Plantilla *Prueba 2*: avanzar hasta `force_sensor.pressed(port.F)` y retroceder. | `pressed = True` con 35–40 dN al tocar la sección. El robot se detiene sin atravesarla y retrocede; al separarse, `pressed = False`. |
+| Detección de un obstáculo agregado | `distance_sensor.distance(port.D)` desde la salida, sin piezas en la mesa. | Sin obstáculo: **-1**. Con un obstáculo agregado en (900, 500) mm: **648 mm**. |
+| Mover el obstáculo y repetir el mismo programa | El mismo programa, con el obstáculo arrastrado a (700, 500) mm. | La lectura cambia a **448 mm**. El panel también se actualiza en vivo mientras se arrastra. Con la *Prueba 3* (fila 2): obstáculo en (900, 300) mm → lectura inicial **648 mm**; movido a (1200, 300) mm → **948 mm**. En ambos casos el robot frena antes del contacto (a 149 y 146 mm). |
+| Obstáculo sólido | `move_for_degrees` largo contra un obstáculo. | El robot se detiene frente a él, registra **1 contacto**, el sensor de fuerza queda presionado y el programa continúa. |
+| Instrucción no compatible | Plantilla *Prueba 4*: `motor_pair.volar(PAR)`. | *Error en la línea 10: "motor_pair.volar no está admitida por el simulador"*. También se rechaza `import camara`. |
+| Control de ciclos prolongados | Plantilla *Prueba 5*: `while True` sin salida, y un `while True` con `sleep_ms`. | El primero se corta por el límite de **200 000 líneas** y el segundo por el de **300 s simulados**; ambos indican la línea. |
+
+### 5.2 Versión inicial frente a optimizada (mismo escenario)
+
+Escenario original: un obstáculo en (900, 500) mm.
+
+| Versión | Tiempo simulado | Operaciones | Contactos | Errores de alineación | Desvío total |
+|---|---:|---:|---:|---:|---:|
+| `mision_inicial.py` | 31,96 s | 2/2 | 0 | 0 | 97 mm |
+| `mision_optimizada.py` | 18,21 s | 2/2 | 0 | 0 | 5 mm |
+
+La versión optimizada tarda **43 % menos** y alinea las piezas con mucha más precisión. Ajustes aplicados:
+
+- Velocidad alta (450 °/s) en los tramos libres y frenado cuando el ultrasónico ve la pieza a menos de 120 mm.
+- Desvío calculado con la distancia medida al obstáculo.
+- Centrado de 50 mm sobre la plataforma.
+- Salida segura si choca antes de ver el verde.
+
+### 5.3 Robustez al mover el obstáculo
+
+| Obstáculos (centro, mm) | Inicial | Optimizada |
+|---|---|---|
+| Ninguno | 2/2 · 24,26 s · desvío 99 mm | 2/2 · 14,35 s · desvío 10 mm |
+| (740, 500), más cerca de la sección | 2/2 · 31,96 s · desvío 97 mm | 2/2 · 18,23 s · desvío 13 mm |
+| (900, 500), original | 2/2 · 31,96 s · desvío 97 mm | 2/2 · 18,21 s · desvío 5 mm |
+| (1100, 500), junto a la plataforma | 0/2 · 2 contactos · se detuvo por el límite de 300 s | 0/2 · 0 contactos · 2 errores de alineación |
+| (900, 300) y (900, 500), ruta norte bloqueada | 0/2 · 2 contactos · se detuvo por el límite de 300 s | 0/2 · 2 contactos · se detiene a los 7,7 s y avisa |
+
+**Lectura de los resultados.** Ambas versiones resuelven la misión cuando el obstáculo está en el corredor central. Si el obstáculo se pega a la plataforma o bloquea el desvío, ninguna completa la misión, porque el desvío siempre rodea por el norte.
+
+La versión optimizada falla de forma más segura: no agota el tiempo y no acumula choques innecesarios. Una mejora posible es elegir el lado del desvío girando el ultrasónico hacia el norte y el sur antes de rodear.
+
+## 6. Evidencias
+
+- **Código fuente y ejecución:** ver `README.md` (instrucciones y lista de llamadas admitidas).
+- **Programas de la misión:** `ejemplos/mision_inicial.py` y `ejemplos/mision_optimizada.py`.
+- **Pruebas automáticas:** `node tests/verify_simulator.mjs`.
+- **Tabla exportable:** pestaña *Pruebas C#5* → *Exportar CSV*.
+- **Video de demostración** _[pendiente de grabar por el equipo]_. Guion sugerido, de unos 3 minutos:
+  1. Abrir el simulador y mostrar la mesa, los puertos del robot y el panel de sensores.
+  2. Agregar un obstáculo, arrastrarlo y mostrar cómo cambia la distancia (D). Eliminarlo con clic derecho.
+  3. Cargar las pruebas 1, 2 y 3 y mostrar la reacción de cada sensor.
+  4. Cargar la *Prueba 4* y mostrar el error con número de línea.
+  5. Ejecutar la misión inicial y luego la optimizada; usar Detener en una de ellas.
+  6. Abrir *Pruebas C#5*, pulsar *Comparar inicial vs optimizada* y exportar el CSV.

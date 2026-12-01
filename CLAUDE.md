@@ -11,7 +11,7 @@ El primer commit (`51be69c`) es una copia exacta de su commit `4c85764`. Todo ca
 
 ## Estado al iniciar (2026-11-30)
 - El Challenge #4 está terminado. Su simulador tiene cinemática diferencial, la API clásica `from spike import ...` y parte de la API App 3 (`motor_pair`, `runloop`).
-- El Challenge #5 todavía no tiene código nuevo. La lista de pendientes está en AGENTS.md.
+- Avance del Challenge #5: sensores, escenario editable, misión y documentación implementados. Ver la sección "Estado" en AGENTS.md.
 - **Fecha límite: 1 de diciembre de 2026.** Prioriza lo que más puntos da: sensor de fuerza, editor de obstáculos y misión con los 3 sensores.
 
 ## Cómo trabajar con el usuario
