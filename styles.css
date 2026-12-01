@@ -1127,3 +1127,82 @@ textarea:focus-visible {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* ===================== Challenge #5 ===================== */
+.sensor-strip {
+  grid-template-columns: 1.15fr 0.85fr 1fr 1fr 1fr 0.8fr;
+}
+
+.sensor-strip .hud-v {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sensor-strip .hud-v[data-active="true"] { color: var(--accent); }
+.sensor-strip .hud-v[data-ok="true"] { color: var(--green); }
+
+.color-swatch {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 2px;
+  border: 1px solid var(--border-hi);
+  background: #f4f2ea;
+  flex-shrink: 0;
+}
+
+.port-tag {
+  display: inline-block;
+  min-width: 1.3rem;
+  margin-right: 0.3rem;
+  padding: 0 0.25rem;
+  border-radius: 3px;
+  background: #f4f4f2;
+  color: #1f2937;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-align: center;
+}
+
+.port-tag.port-d { background: #38bdf8; }
+.port-tag.port-e { background: #f5c400; }
+.port-tag.port-f { background: #ef4444; color: #fff; }
+
+.btn-danger {
+  padding: 0.4rem 0.8rem;
+  border-radius: 4px;
+  border: 1px solid #7f1d1d;
+  background: #3a1416;
+  color: #fecaca;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.14s;
+}
+
+.btn-danger.btn-sm { padding: 0.28rem 0.6rem; font-size: 0.75rem; }
+.btn-danger:hover:not(:disabled) { background: #7f1d1d; color: #fff; }
+.btn-danger:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.obs-hint {
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+
+#arena-canvas.is-editable { cursor: crosshair; }
+#arena-canvas.is-grab { cursor: grab; }
+#arena-canvas.is-grabbing { cursor: grabbing; }
+#arena-canvas.is-delete { cursor: not-allowed; }
+
+.runs-table td.is-ok { color: var(--green); font-weight: 600; }
+.runs-table td.is-fail { color: var(--red); font-weight: 600; }
+.runs-table td.is-partial { color: var(--amber); font-weight: 600; }
+
+@media (max-width: 900px) {
+  .sensor-strip { grid-template-columns: repeat(3, 1fr); }
+}

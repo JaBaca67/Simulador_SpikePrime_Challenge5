@@ -279,6 +279,21 @@ console.log('\n=== Challenge #5 · Sensores, escenario configurable, intérprete
     console.log(`PASS Ultrasónico: sin obstáculo -1 · agregado ${lect(obsLejos)} mm · movido ${lect(obsCerca)} mm`);
   }
 
+  // Paridad: las lecturas en vivo del editor (JS) coinciden con las del intérprete (Python)
+  {
+    const { computeSensorsC5 } = require('../js/physics.js');
+    const NOMBRE = { 0: 'black', 3: 'blue', 6: 'green', 7: 'yellow', 9: 'red', 10: 'white' };
+    for (const obs of [[], [[3, 5]], [[3, 2.2]], [[2.6, 3.7], [4, 6]]]) {
+      const sc = { ...conObstaculos(obs) };
+      const py = runPythonLab(app3('print("s", distance_sensor.distance(port.D), color_sensor.color(port.E), force_sensor.force(port.F))'), sc);
+      const [, d, c, f] = py.stdout.match(/s (-?\d+) (\d+) (\d+)/).map(Number);
+      const js = computeSensorsC5(sc, { x: sc.start[1], y: sc.start[0], angle: 0 },
+        sc.components.map((k) => ({ x: k.col, y: k.row, state: 'disponible' })));
+      assert.deepEqual([js.distMm, js.color, js.forceDn], [d, NOMBRE[c], f], `paridad con obstáculos ${JSON.stringify(obs)}`);
+    }
+    console.log('PASS Paridad de sensores JS (lectura en vivo) = Python (ejecución)');
+  }
+
   // Obstáculo sólido: el robot se detiene, registra el contacto y el programa continúa
   {
     const res = runPythonLab(app3([

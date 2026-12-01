@@ -373,10 +373,150 @@
     }
   ];
 
+  // Challenge #5 · programas en SPIKE App 3. Las misiones se cargan desde ejemplos/*.py
+  // para que el archivo entregado y el del simulador sean el mismo.
+  const C5_HEAD = [
+    'from hub import port, light_matrix',
+    'import motor, motor_pair, runloop',
+    'import color, color_sensor, distance_sensor, force_sensor',
+    '',
+    'PAR = motor_pair.PAIR_1',
+    ''
+  ];
+  const C5_EXAMPLES = [
+    {
+      id: 'mision_inicial',
+      label: 'Misión inicial',
+      mode: 'laboratorio',
+      scenarioId: 'cohete',
+      file: 'ejemplos/mision_inicial.py',
+      expected: 'Completa 2/2 operaciones (sección integrada y punta colocada) usando fuerza, ultrasónico y color.'
+    },
+    {
+      id: 'mision_optimizada',
+      label: 'Misión optimizada',
+      mode: 'laboratorio',
+      scenarioId: 'cohete',
+      file: 'ejemplos/mision_optimizada.py',
+      expected: 'Completa 2/2 operaciones en menos tiempo y con menor desvío que la versión inicial.'
+    },
+    {
+      id: 'c5_color',
+      label: 'Prueba 1 · Marca de color',
+      mode: 'laboratorio',
+      scenarioId: 'cohete',
+      code: [
+        ...C5_HEAD,
+        'NOMBRES = {color.BLUE: "azul", color.YELLOW: "amarillo", color.WHITE: "blanco",',
+        '           color.GREEN: "verde", color.RED: "rojo", color.BLACK: "negro"}',
+        '',
+        'async def main():',
+        '    motor_pair.pair(PAR, port.A, port.B)',
+        '    print("Bajo el robot:", NOMBRES.get(color_sensor.color(port.E)))',
+        '    # Avanza hasta reconocer la marca amarilla de la sección',
+        '    motor_pair.move(PAR, 0, velocity=200)',
+        '    while color_sensor.color(port.E) != color.YELLOW:',
+        '        await runloop.sleep_ms(10)',
+        '    motor_pair.stop(PAR)',
+        '    print("Marca reconocida:", NOMBRES.get(color_sensor.color(port.E)))',
+        '    light_matrix.write("Y")',
+        '',
+        'runloop.run(main())'
+      ].join('\n'),
+      expected: 'El robot se detiene sobre la marca amarilla; la consola muestra "azul" y luego "amarillo".'
+    },
+    {
+      id: 'c5_fuerza',
+      label: 'Prueba 2 · Contacto',
+      mode: 'laboratorio',
+      scenarioId: 'cohete',
+      code: [
+        ...C5_HEAD,
+        'async def main():',
+        '    motor_pair.pair(PAR, port.A, port.B)',
+        '    print("Fuerza inicial:", force_sensor.force(port.F), "dN")',
+        '    motor_pair.move(PAR, 0, velocity=250)',
+        '    while not force_sensor.pressed(port.F):',
+        '        await runloop.sleep_ms(10)',
+        '    motor_pair.stop(PAR)',
+        '    print("¡Contacto! Fuerza:", force_sensor.force(port.F), "dN")',
+        '    # Reacción al contacto: retrocede 10 cm',
+        '    await motor_pair.move_for_degrees(PAR, -204, 0, velocity=250)',
+        '    print("Tras retroceder:", force_sensor.pressed(port.F))',
+        '',
+        'runloop.run(main())'
+      ].join('\n'),
+      expected: 'El sensor de fuerza se presiona al tocar la sección, el robot se detiene y retrocede.'
+    },
+    {
+      id: 'c5_distancia',
+      label: 'Prueba 3 · Obstáculo ultrasónico',
+      mode: 'laboratorio',
+      scenarioId: 'cohete',
+      code: [
+        ...C5_HEAD,
+        '# Mueve el obstáculo con el mouse y vuelve a ejecutar: la lectura cambia.',
+        '# Si no hay nada al frente (o está a más de 2000 mm) devuelve -1.',
+        'async def main():',
+        '    motor_pair.pair(PAR, port.A, port.B)',
+        '    await motor_pair.move_tank_for_degrees(PAR, 180, -250, 250)  # mira al norte',
+        '    await motor_pair.move_for_degrees(PAR, 409, 0, velocity=300)  # fila 2',
+        '    await motor_pair.move_tank_for_degrees(PAR, 180, 250, -250)  # mira al este',
+        '    d = distance_sensor.distance(port.D)',
+        '    print("Distancia inicial:", d, "mm")',
+        '    motor_pair.move(PAR, 0, velocity=300)',
+        '    while True:',
+        '        d = distance_sensor.distance(port.D)',
+        '        if d != -1 and d < 150:',
+        '            print("Obstáculo a", d, "mm: me detengo antes de tocarlo")',
+        '            break',
+        '        if force_sensor.pressed(port.F):',
+        '            print("Contacto sin aviso del ultrasónico")',
+        '            break',
+        '        await runloop.sleep_ms(10)',
+        '    motor_pair.stop(PAR)',
+        '',
+        'runloop.run(main())'
+      ].join('\n'),
+      expected: 'Sin obstáculo en la fila 2 recorre la mesa; agrega uno en la fila 2 y se detiene a menos de 150 mm.'
+    },
+    {
+      id: 'c5_no_admitida',
+      label: 'Prueba 4 · Instrucción no admitida',
+      mode: 'laboratorio',
+      scenarioId: 'cohete',
+      code: [
+        ...C5_HEAD,
+        'async def main():',
+        '    motor_pair.pair(PAR, port.A, port.B)',
+        '    await motor_pair.move_for_degrees(PAR, 200, 0)',
+        '    motor_pair.volar(PAR)   # no existe en SPIKE Prime',
+        '',
+        'runloop.run(main())'
+      ].join('\n'),
+      expected: 'Error en la línea 10: motor_pair.volar no está admitida por el simulador.'
+    },
+    {
+      id: 'c5_ciclo',
+      label: 'Prueba 5 · Ciclo infinito',
+      mode: 'laboratorio',
+      scenarioId: 'cohete',
+      code: [
+        ...C5_HEAD,
+        'vueltas = 0',
+        'while True:          # sin condición de salida',
+        '    vueltas += 1',
+        ''
+      ].join('\n'),
+      expected: 'El intérprete corta el ciclo por el límite de ejecución e indica la línea.'
+    }
+  ];
+
   const api = {
     SCENARIOS,
     OFFICIAL_CASES,
-    LAB_EXAMPLES
+    LAB_EXAMPLES,
+    C5_EXAMPLES
   };
 
   if (typeof module !== 'undefined' && module.exports) {

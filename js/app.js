@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { SCENARIOS, OFFICIAL_CASES, LAB_EXAMPLES } = window.SimApp.Scenarios;
+  const { SCENARIOS, OFFICIAL_CASES, LAB_EXAMPLES, C5_EXAMPLES } = window.SimApp.Scenarios;
   const Core = window.SimApp.Core;
   const { PythonEngine } = window.SimApp.PythonEngine;
   const { PhysicsWorld } = window.SimApp.Physics;
@@ -16,18 +16,41 @@
     sonar: 'while sonar.get_distance_cm() > 22:\n    motores.move(20, "cm", speed=50)\nprint("Obstáculo a:", sonar.get_distance_cm(), "cm")\n'
   };
 
+  // Ayudas en API App 3 para el escenario del Challenge #5 (van dentro de async def main)
+  const SNIPPETS_C5 = {
+    move: '    await motor_pair.move_for_degrees(PAR, 409, 0, velocity=300)   # 200 mm\n',
+    turn: '    await motor_pair.move_tank_for_degrees(PAR, 180, 250, -250)    # 90° a la derecha\n',
+    claw: '    await motor.run_for_degrees(port.C, 90, 300)    # cerrar garra\n    # await motor.run_for_degrees(port.C, -90, 300) # abrir garra\n',
+    sonar: '    motor_pair.move(PAR, 0, velocity=250)\n    while not force_sensor.pressed(port.F):\n        await runloop.sleep_ms(10)\n    motor_pair.stop(PAR)\n'
+  };
+
+  const ALL_PRESETS = [...C5_EXAMPLES, ...LAB_EXAMPLES, ...OFFICIAL_CASES];
+  const COLOR_LABELS = {
+    black: 'negro (0)', magenta: 'magenta (1)', violet: 'violeta (2)', blue: 'azul (3)', azure: 'celeste (4)',
+    turquoise: 'turquesa (5)', green: 'verde (6)', yellow: 'amarillo (7)', orange: 'naranja (8)', red: 'rojo (9)', white: 'blanco (10)'
+  };
+  const SWATCH = {
+    blue: '#1d6fd8', yellow: '#f5c400', red: '#d7262e', green: '#1f9d4c', white: '#f4f2ea', black: '#1a1a1a'
+  };
+  const SNAP = 0.1; // 20 mm
+
   const appState = {
     mode: 'laboratorio',
-    scenarioId: 'oficial',
-    scenario: Core.cloneScenario(SCENARIOS.oficial),
-    simState: Core.createInitialState(SCENARIOS.oficial),
+    scenarioId: 'cohete',
+    scenario: Core.cloneScenario(SCENARIOS.cohete),
+    simState: Core.createInitialState(SCENARIOS.cohete),
+    programLabel: 'Misión inicial',
+    stopRequested: false,
+    runs: [],
+    obsTool: 'mover',
+    drag: null,
     isRunning: false,
     manualClawBusy: false,
     stepSession: null,
     activeLine: null,
     errorLine: null,
     editTool: 'obstacle',
-    expectedText: LAB_EXAMPLES[0].expected,
+    expectedText: C5_EXAMPLES[0].expected,
     manualMode: false,
     manualKeys: { up: false, down: false, left: false, right: false },
     gameMode: false,
@@ -94,14 +117,36 @@
     dockTabs: document.querySelectorAll('.dock-tab'),
     dockPanels: document.querySelectorAll('.dock-panel'),
     runSuiteBtn: document.getElementById('run-suite-btn'),
-    suiteList: document.getElementById('suite-list')
+    suiteList: document.getElementById('suite-list'),
+    hudStrip: document.querySelector('.hud-strip:not(.sensor-strip)'),
+    sensorStrip: document.getElementById('sensor-strip'),
+    senPos: document.getElementById('sen-pos'),
+    senTime: document.getElementById('sen-time'),
+    senColor: document.getElementById('sen-color'),
+    senColorSwatch: document.getElementById('sen-color-swatch'),
+    senForce: document.getElementById('sen-force'),
+    senDist: document.getElementById('sen-dist'),
+    senOps: document.getElementById('sen-ops'),
+    legendC4: document.getElementById('legend-c4'),
+    legendC5: document.getElementById('legend-c5'),
+    obstacleEditorBar: document.getElementById('obstacle-editor-bar'),
+    obsRestoreBtn: document.getElementById('obs-restore-btn'),
+    stopBtn: document.getElementById('stop-btn'),
+    gameStopBtn: document.getElementById('game-stop-btn'),
+    logLastCol: document.getElementById('log-last-col'),
+    runsCount: document.getElementById('runs-count'),
+    runsTbody: document.getElementById('runs-tbody'),
+    compareBtn: document.getElementById('compare-btn'),
+    exportCsvBtn: document.getElementById('export-csv-btn'),
+    clearRunsBtn: document.getElementById('clear-runs-btn')
   };
 
   const pythonEngine = new PythonEngine();
   const physics = new PhysicsWorld(appState.scenario, appState.simState);
   const renderer = new ArenaRenderer(el.canvas);
+  renderer.editor = {};
 
-  el.codeEditor.value = LAB_EXAMPLES[0].code;
+  el.codeEditor.value = C5_EXAMPLES.find((x) => x.id === 'c5_color').code;
 
   function blurActiveButton() {
     if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
@@ -125,6 +170,9 @@
     'hub', 'port', 'light_matrix', 'motion_sensor', 'motor', 'motor_pair', 'distance_sensor', 'color_sensor', 'runloop',
     'move', 'move_tank', 'move_for_degrees', 'move_tank_for_degrees', 'run_for_degrees', 'run_to_position',
     'get_distance_cm', 'get_yaw_angle', 'reset_yaw_angle', 'get_color',
+    'force_sensor', 'color', 'pressed', 'force', 'distance', 'reflection', 'sleep_ms', 'until', 'run', 'stop',
+    'pair', 'move_for_time', 'move_tank_for_time', 'run_for_time', 'run_to_absolute_position', 'tilt_angles',
+    'ForceSensor', 'is_pressed',
     // Solo modo Rúbrica AST (enunciado del Challenge 4):
     'mover', 'recoger', 'entregar'
   ]);
@@ -202,6 +250,17 @@
         '<strong>Modo Rúbrica AST:</strong> Solo llamadas directas a ' +
         '<code>mover("norte"|"sur"|"este"|"oeste")</code>, <code>recoger()</code> y <code>entregar()</code>. ' +
         'Validado con <code>ast.parse()</code> antes de mover el rover.';
+    } else if (appState.scenario.challenge5) {
+      el.snippetBar.hidden = false;
+      el.gameModeBtn.textContent = 'Python 3 Real';
+      el.apiReference.innerHTML =
+        '<strong>SPIKE App 3 (principal):</strong> <code>async def main()</code> + <code>runloop.run(main())</code>, ' +
+        '<code>await</code> en movimientos. Puertos: A/B motores, C garra, D ultrasónico, E color, F fuerza.<br>' +
+        '<code>motor_pair.pair · move · move_tank · stop · move_for_degrees · move_for_time · move_tank_for_degrees · move_tank_for_time</code><br>' +
+        '<code>motor.run_for_degrees · run_for_time · run_to_absolute_position · run · stop · relative_position</code><br>' +
+        '<code>force_sensor.pressed/force</code> (dN 0–100) · <code>distance_sensor.distance</code> (mm, <b>-1</b> sin lectura válida fuera de 40–2000 mm) · ' +
+        '<code>color_sensor.color</code> (constantes <code>color.GREEN</code>…) · <code>runloop.sleep_ms · until</code> · <code>light_matrix.write</code>.<br>' +
+        'Límites: 200 000 líneas ejecutadas y 300 s de tiempo simulado. Cualquier otra llamada se rechaza indicando la línea.';
     } else {
       el.snippetBar.hidden = false;
       el.gameModeBtn.textContent = 'Python 3 Real';
@@ -231,9 +290,44 @@
     el.teleEnergyBar.innerHTML = segHtml;
   }
 
+  const toMm = (row, col) => `${Math.round((col - 0.5) * 200)}, ${Math.round((row - 0.5) * 200)}`;
+
+  function updateSensorPanel() {
+    if (!appState.scenario.challenge5) return;
+    const s = physics.sensors;
+    const r = physics.rover;
+    const yaw = Math.round((((r.angle * 180) / Math.PI) % 360 + 540) % 360 - 180);
+    el.senPos.textContent = `${toMm(r.y, r.x)} mm · ${yaw}°`;
+    el.senTime.textContent = `${((s.t || 0) / 1000).toFixed(1)} s`;
+    el.senColor.textContent = COLOR_LABELS[s.color] || s.color;
+    el.senColorSwatch.style.background = SWATCH[s.color] || '#888';
+    const pressed = s.forceDn > 0;
+    el.senForce.textContent = `${s.forceDn} dN · ${pressed ? 'presionado' : 'libre'}`;
+    el.senForce.dataset.active = String(pressed);
+    el.senDist.textContent = s.distMm >= 0 ? `${s.distMm} mm` : '-1 · sin eco';
+    el.senDist.title = s.distMm >= 0 ? '' : 'Sin lectura válida: nada al frente entre 40 y 2000 mm';
+    el.senDist.dataset.active = String(s.distMm >= 0);
+    const ops = physics.comps.filter((c) => c.state === 'integrada' || c.state === 'colocada').length;
+    el.senOps.textContent = `${ops} / 2`;
+    el.senOps.dataset.ok = String(ops >= 2);
+  }
+
   function renderTextMap() {
     const sc = appState.scenario;
     const st = appState.simState;
+    if (sc.challenge5) {
+      const half = Math.round((sc.obstacleHalf ?? 0.46) * 400);
+      const lines = [
+        `Mesa ${sc.cols * 200} × ${sc.rows * 200} mm · origen (0, 0) arriba a la izquierda`,
+        `Salida: ${toMm(sc.start[0], sc.start[1])} mm`,
+        `Plataforma (verde): ${toMm(sc.pad.row, sc.pad.col)} mm · tolerancia 60 mm`,
+        ...physics.comps.map((c) => `${c.label}: ${toMm(c.y, c.x)} mm · ${c.state}`),
+        `Obstáculos (${half} mm de lado): ${sc.obstacles.length}`,
+        ...sc.obstacles.map(([r, c], i) => `  ${i + 1}. centro ${toMm(r, c)} mm`)
+      ];
+      el.textMapPre.textContent = lines.join('\n');
+      return;
+    }
     const obsSet = new Set(sc.obstacles.map((o) => `${o[0]},${o[1]}`));
     const lines = [];
 
@@ -266,15 +360,19 @@
       return;
     }
 
+    const c5 = Boolean(appState.scenario.challenge5);
+    el.logLastCol.textContent = c5 ? 'Tiempo' : 'Energía';
     el.logTbody.innerHTML = log
       .map((entry) => {
         const cls = entry.ok ? '' : ' class="is-error-row"';
+        const pos = c5 && entry.posMm ? `${entry.posMm[0]}, ${entry.posMm[1]} mm` : `(${entry.toPos[0]}, ${entry.toPos[1]})`;
+        const last = c5 ? `${((entry.simTimeMs || 0) / 1000).toFixed(1)} s` : entry.energyAfter;
         return `<tr${cls}>
           <td class="mono">${entry.line}</td>
           <td class="mono">${escapeHtml(entry.command)}</td>
           <td>${escapeHtml(entry.reason)}</td>
-          <td class="mono">(${entry.toPos[0]}, ${entry.toPos[1]})</td>
-          <td class="mono">${entry.energyAfter}</td>
+          <td class="mono">${pos}</td>
+          <td class="mono">${last}</td>
         </tr>`;
       })
       .join('');
@@ -317,11 +415,16 @@
     el.labStdoutBox.hidden = true;
     el.labStdoutPre.textContent = '';
 
+    updateSensorPanel();
+
     if (clearOutcomeBanner) {
+      const sc = appState.scenario;
       setOutcome(
         'is-idle',
         'Sistema listo',
-        `Escenario "${appState.scenario.shortName}" · Inicio (${appState.scenario.start[0]}, ${appState.scenario.start[1]}) · Energía ${appState.scenario.energy}.`
+        sc.challenge5
+          ? `Escenario "${sc.shortName}" · ${sc.obstacles.length} obstáculo(s) · salida en ${toMm(sc.start[0], sc.start[1])} mm. Edita los obstáculos con el mouse antes de ejecutar.`
+          : `Escenario "${sc.shortName}" · Inicio (${sc.start[0]}, ${sc.start[1]}) · Energía ${sc.energy}.`
       );
     }
     setControlsDisabled(false);
@@ -329,8 +432,15 @@
   }
 
   function setControlsDisabled(running) {
+    if (running && renderer.editor) {
+      renderer.editor.hoverIdx = -1;
+      renderer.editor.ghost = null;
+      renderer.editor.tooltip = null;
+    }
     el.runBtn.disabled = running;
     el.stepBtn.disabled = running;
+    el.stopBtn.disabled = !running;
+    el.gameStopBtn.disabled = !running;
     el.gameRunBtn.disabled = running;
     el.gameStepBtn.disabled = running;
     el.scenarioTabs.forEach((b) => { b.disabled = running; });
@@ -343,6 +453,11 @@
 
   function setMode(mode) {
     if (appState.isRunning) return;
+    // La Rúbrica AST del Challenge #4 solo tiene sentido en la cuadrícula oficial
+    if (mode === 'oficial' && appState.scenario.challenge5) {
+      appState.mode = mode;
+      selectScenario('oficial');
+    }
     appState.mode = mode;
     el.modeOficialBtn.classList.toggle('is-active', mode === 'oficial');
     el.modeLabBtn.classList.toggle('is-active', mode === 'laboratorio');
@@ -350,10 +465,11 @@
     resetSimulation(true);
   }
 
-  function selectScenario(scenarioId) {
+  function selectScenario(scenarioId, { restore = false } = {}) {
     if (appState.isRunning) return;
+    const keepEdits = !restore && scenarioId === appState.scenarioId && appState.scenario.challenge5;
     appState.scenarioId = scenarioId;
-    appState.scenario = Core.cloneScenario(SCENARIOS[scenarioId]);
+    if (!keepEdits) appState.scenario = Core.cloneScenario(SCENARIOS[scenarioId]);
     el.scenarioTabs.forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.scenario === scenarioId);
     });
@@ -364,6 +480,25 @@
     if (isCustom) {
       el.customEnergyInput.value = appState.scenario.energy;
     }
+
+    const c5 = Boolean(appState.scenario.challenge5);
+    el.sensorStrip.hidden = !c5;
+    el.hudStrip.hidden = c5;
+    el.legendC5.hidden = !c5;
+    el.legendC4.hidden = c5;
+    el.obstacleEditorBar.hidden = !c5;
+    el.manualToggleBtn.disabled = c5;
+    el.gameManualBtn.disabled = c5;
+    el.manualToggleBtn.title = c5 ? 'El control manual es del Challenge #4; en Cohete C#5 el robot es autónomo.' : '';
+    if (c5 && appState.manualMode) toggleManualMode(false);
+    if (c5 && appState.mode === 'oficial') {
+      appState.mode = 'laboratorio';
+      el.modeOficialBtn.classList.remove('is-active');
+      el.modeLabBtn.classList.add('is-active');
+    }
+    el.canvas.classList.toggle('is-editable', c5);
+    renderer.setBoardShape(appState.scenario.rows, appState.scenario.cols);
+    updateApiReference();
     resetSimulation(true);
   }
 
@@ -463,6 +598,7 @@
     }
 
     setControlsDisabled(true);
+    setOutcome('is-idle', 'Ejecutando Python…', 'El intérprete valida y simula el programa; después se reproduce el recorrido.');
     const labResult = await pythonEngine.runLab(code, appState.scenario);
 
     if (labResult.stdout && labResult.stdout.trim()) {
@@ -478,11 +614,20 @@
         'Misión detenida por error',
         `Error en la línea ${labResult.line}: ${labResult.reason}`
       );
+      if (appState.scenario.challenge5) {
+        recordRun({ finalState: { missionStatus: 'error', errorLine: labResult.line, metrics: null } }, 'Error de sintaxis');
+      }
       setControlsDisabled(false);
       return;
     }
 
-    const finalSummary = Core.buildOutcomeSummary(labResult.finalState);
+    const finalSummary = labResult.finalState.summaryTitle
+      ? { summaryTitle: labResult.finalState.summaryTitle, summaryDetail: labResult.finalState.summaryDetail }
+      : Core.buildOutcomeSummary(labResult.finalState);
+    appState.lastLabResult = labResult;
+    if (appState.scenario.challenge5 && !stepByStep) {
+      setOutcome('is-idle', 'Misión en curso', `Reproduciendo ${labResult.steps.length} acciones simuladas. Usa Detener para interrumpir.`);
+    }
     if (stepByStep) {
       appState.stepSession = {
         steps: labResult.steps,
@@ -548,15 +693,149 @@
 
   async function playStepsSequence(steps, summaryTitle, summaryDetail, finalMissionStatus) {
     appState.isRunning = true;
+    appState.stopRequested = false;
+    physics.abortRequested = false;
     setControlsDisabled(true);
 
+    let stopped = false;
     for (const step of steps) {
+      if (appState.stopRequested) { stopped = true; break; }
       await applyStepVisual(step);
+      if (appState.stopRequested) { stopped = true; break; }
     }
 
-    finishOutcomeBanner(summaryTitle, summaryDetail, finalMissionStatus);
+    const res = appState.lastLabResult;
+    if (stopped) {
+      const ops = physics.comps.filter((c) => c.state === 'integrada' || c.state === 'colocada').length;
+      setOutcome(
+        'is-incomplete',
+        'Ejecución detenida',
+        `Detenida por el usuario a los ${((physics.sensors.t || 0) / 1000).toFixed(1)} s simulados · ` +
+          `operaciones ${ops}/2. Pulsa Reiniciar para repetir con la misma configuración.`
+      );
+      if (res && appState.scenario.challenge5) {
+        // Métricas del instante en que se detuvo (no las de la simulación completa)
+        recordRun({
+          finalState: {
+            metrics: {
+              simTimeS: Math.round((physics.sensors.t || 0) / 10) / 100,
+              operations: ops,
+              operationLabels: physics.comps.filter((c) => c.state === 'integrada' || c.state === 'colocada')
+                .map((c) => (c.id === 'seccion' ? 'Sección integrada' : 'Punta colocada')),
+              contacts: null,
+              alignErrors: null,
+              alignMmTotal: null
+            }
+          }
+        }, 'Detenida');
+      }
+    } else {
+      finishOutcomeBanner(summaryTitle, summaryDetail, finalMissionStatus);
+      if (res && appState.scenario.challenge5) recordRun(res);
+    }
+    appState.lastLabResult = null;
     appState.isRunning = false;
+    appState.stopRequested = false;
+    physics.abortRequested = false;
     setControlsDisabled(false);
+  }
+
+  function requestStop() {
+    if (!appState.isRunning) return;
+    appState.stopRequested = true;
+    physics.abort();
+  }
+
+  // ---------------------------------------------------------------- registro de pruebas C#5
+  function obstaclesLabel(sc) {
+    if (!sc.obstacles.length) return 'ninguno';
+    return sc.obstacles.map(([r, c]) => `(${toMm(r, c)})`).join(' ');
+  }
+
+  function recordRun(result, forcedOutcome) {
+    const fs = result.finalState || {};
+    const m = fs.metrics;
+    appState.runs.push({
+      n: appState.runs.length + 1,
+      program: appState.programLabel || 'Editor',
+      obstacles: obstaclesLabel(appState.scenario),
+      timeS: m ? m.simTimeS : null,
+      ops: m ? m.operations : 0,
+      opLabels: m ? m.operationLabels.join(' + ') : '',
+      contacts: m ? m.contacts : null,
+      alignErrors: m ? m.alignErrors : null,
+      alignMm: m ? m.alignMmTotal : null,
+      outcome: forcedOutcome || (fs.missionStatus === 'completada' ? 'Completada'
+        : fs.missionStatus === 'error' ? `Error (línea ${fs.errorLine})` : 'Incompleta')
+    });
+    renderRunsTable();
+  }
+
+  function renderRunsTable() {
+    el.runsCount.textContent = String(appState.runs.length);
+    if (!appState.runs.length) {
+      el.runsTbody.innerHTML = '<tr><td colspan="9" class="empty-cell">Ejecuta una misión en el escenario Cohete C#5.</td></tr>';
+      return;
+    }
+    const v = (x, suf = '') => (x === null || x === undefined ? '—' : `${x}${suf}`);
+    el.runsTbody.innerHTML = appState.runs.map((r) => {
+      const cls = r.outcome === 'Completada' ? 'is-ok' : r.outcome.startsWith('Error') ? 'is-fail' : 'is-partial';
+      return `<tr>
+        <td class="mono">${r.n}</td>
+        <td>${escapeHtml(r.program)}</td>
+        <td class="mono">${escapeHtml(r.obstacles)}</td>
+        <td class="mono">${v(r.timeS, ' s')}</td>
+        <td class="mono" title="${escapeHtml(r.opLabels)}">${r.ops}/2</td>
+        <td class="mono">${v(r.contacts)}</td>
+        <td class="mono">${v(r.alignErrors)}</td>
+        <td class="mono">${v(r.alignMm, ' mm')}</td>
+        <td class="${cls}">${escapeHtml(r.outcome)}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function exportRunsCsv() {
+    const header = ['n', 'programa', 'obstaculos_mm', 'tiempo_s', 'operaciones', 'detalle_operaciones', 'contactos', 'errores_alineacion', 'desvio_total_mm', 'resultado'];
+    const q = (x) => `"${String(x ?? '').replace(/"/g, '""')}"`;
+    const rows = appState.runs.map((r) => [r.n, r.program, r.obstacles, r.timeS, r.ops, r.opLabels, r.contacts, r.alignErrors, r.alignMm, r.outcome].map(q).join(','));
+    const blob = new Blob(['﻿' + [header.join(','), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'pruebas_challenge5.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  async function fetchExampleCode(preset) {
+    if (preset.code) return preset.code;
+    const resp = await fetch(preset.file, { cache: 'no-store' });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    return resp.text();
+  }
+
+  // Ejecuta la versión inicial y la optimizada sobre el escenario actual (sin animación) y las registra.
+  async function compareMissions() {
+    if (appState.isRunning || !appState.scenario.challenge5) return;
+    el.compareBtn.disabled = true;
+    const prevLabel = appState.programLabel;
+    try {
+      for (const id of ['mision_inicial', 'mision_optimizada']) {
+        const preset = C5_EXAMPLES.find((x) => x.id === id);
+        const code = await fetchExampleCode(preset);
+        const res = await pythonEngine.runLab(code, appState.scenario);
+        appState.programLabel = `${preset.label} (comparación)`;
+        if (res.ok) recordRun(res);
+        else recordRun({ finalState: { missionStatus: 'error', errorLine: res.line } });
+      }
+      switchDockTab('pruebas5');
+    } catch (err) {
+      setOutcome('is-error', 'No se pudo comparar', `No se pudieron leer los archivos de ejemplos/ (${err.message}). Abre el simulador con python -m http.server.`);
+    } finally {
+      appState.programLabel = prevLabel;
+      el.compareBtn.disabled = false;
+    }
   }
 
   async function advanceSingleStep() {
@@ -584,15 +863,24 @@
     }
   }
 
-  function loadPresetById(val) {
-    const all = [...LAB_EXAMPLES, ...OFFICIAL_CASES];
-    const found = all.find((item) => item.id === val);
-    if (!found) return;
+  async function loadPresetById(val) {
+    const found = ALL_PRESETS.find((item) => item.id === val);
+    if (!found || appState.isRunning) return;
+
+    let code;
+    try {
+      code = await fetchExampleCode(found);
+    } catch (err) {
+      setOutcome('is-error', 'No se pudo cargar el ejemplo',
+        `No se pudo leer ${found.file} (${err.message}). Abre el simulador con "python -m http.server 8080" en lugar de abrir el HTML directamente.`);
+      return;
+    }
 
     el.presetSelect.value = val;
     selectScenario(found.scenarioId);
     setMode(found.mode);
-    el.codeEditor.value = found.code;
+    el.codeEditor.value = code;
+    appState.programLabel = found.label;
     appState.expectedText = found.expected || null;
     renderEditorOverlay();
     resetSimulation(true);
@@ -794,6 +1082,167 @@
     resetSimulation(true);
   }
 
+  // ---------------------------------------------------------------- editor de obstáculos (C#5)
+  const snapTo = (v) => Math.round(v / SNAP) * SNAP;
+
+  function obstacleIndexAt(pt) {
+    const sc = appState.scenario;
+    const half = sc.obstacleHalf ?? 0.46;
+    for (let i = sc.obstacles.length - 1; i >= 0; i -= 1) {
+      const [r, c] = sc.obstacles[i];
+      if (Math.abs(pt[0] - r) <= half && Math.abs(pt[1] - c) <= half) return i;
+    }
+    return -1;
+  }
+
+  function clampObstacle(row, col) {
+    const sc = appState.scenario;
+    const half = sc.obstacleHalf ?? 0.46;
+    const r = Math.min(sc.rows + 0.5 - half, Math.max(0.5 + half, snapTo(row)));
+    const c = Math.min(sc.cols + 0.5 - half, Math.max(0.5 + half, snapTo(col)));
+    return [Math.round(r * 100) / 100, Math.round(c * 100) / 100];
+  }
+
+  // No se permite tapar la zona de salida del robot (radio 0.45 celdas = 90 mm, incluye la garra)
+  function coversStart(row, col) {
+    const sc = appState.scenario;
+    const half = sc.obstacleHalf ?? 0.46;
+    const [sr, sx] = [sc.start[0], sc.start[1]];
+    const dx = Math.max(Math.abs(sx - col) - half, 0);
+    const dy = Math.max(Math.abs(sr - row) - half, 0);
+    return Math.hypot(dx, dy) < 0.45;
+  }
+
+  function editorTooltip(idx) {
+    if (idx < 0) return null;
+    const [r, c] = appState.scenario.obstacles[idx];
+    return { text: `obstáculo ${idx + 1}: ${toMm(r, c)} mm`, row: r, col: c };
+  }
+
+  function canEditObstacles() {
+    return appState.scenario.challenge5 && !appState.isRunning;
+  }
+
+  function commitObstacleEdit(msg) {
+    resetSimulation(true);
+    if (msg) setOutcome('is-idle', 'Escenario editado', msg);
+  }
+
+  function prepareEdit() {
+    if (appState.simState.log.length || physics.trail.length > 1) resetSimulation(true);
+  }
+
+  el.canvas.addEventListener('pointerdown', (e) => {
+    if (!canEditObstacles() || e.button !== 0) return;
+    const pt = renderer.getPointFromPointer(e.clientX, e.clientY, appState.scenario);
+    if (!pt) return;
+    prepareEdit();
+    const sc = appState.scenario;
+    const idx = obstacleIndexAt(pt);
+    if (appState.obsTool === 'eliminar') {
+      if (idx >= 0) {
+        sc.obstacles.splice(idx, 1);
+        commitObstacleEdit(`Obstáculo eliminado. Quedan ${sc.obstacles.length}.`);
+      }
+      return;
+    }
+    if (idx >= 0) {
+      const [r, c] = sc.obstacles[idx];
+      appState.drag = { idx, dr: pt[0] - r, dc: pt[1] - c };
+      renderer.editor.dragIdx = idx;
+      el.canvas.setPointerCapture(e.pointerId);
+      el.canvas.classList.add('is-grabbing');
+      return;
+    }
+    if (appState.obsTool === 'agregar') {
+      const pos = clampObstacle(pt[0], pt[1]);
+      if (coversStart(pos[0], pos[1])) {
+        setOutcome('is-incomplete', 'Posición no válida', 'No se puede colocar un obstáculo sobre la zona de salida del robot.');
+        return;
+      }
+      sc.obstacles.push(pos);
+      commitObstacleEdit(`Obstáculo agregado en ${toMm(pos[0], pos[1])} mm. Total: ${sc.obstacles.length}.`);
+    }
+  });
+
+  el.canvas.addEventListener('pointermove', (e) => {
+    if (!appState.scenario.challenge5) return;
+    const pt = renderer.getPointFromPointer(e.clientX, e.clientY, appState.scenario);
+    const ed = renderer.editor;
+    if (appState.drag && pt) {
+      const pos = clampObstacle(pt[0] - appState.drag.dr, pt[1] - appState.drag.dc);
+      if (!coversStart(pos[0], pos[1])) {
+        appState.scenario.obstacles[appState.drag.idx] = pos;
+        physics.refreshSensors();
+        updateSensorPanel();
+      }
+      ed.tooltip = editorTooltip(appState.drag.idx);
+      return;
+    }
+    if (!canEditObstacles() || !pt) {
+      ed.hoverIdx = -1;
+      ed.ghost = null;
+      ed.tooltip = null;
+      return;
+    }
+    const idx = obstacleIndexAt(pt);
+    ed.hoverIdx = idx;
+    ed.tooltip = editorTooltip(idx);
+    ed.ghost = appState.obsTool === 'agregar' && idx < 0 ? clampObstacle(pt[0], pt[1]) : null;
+    el.canvas.classList.toggle('is-grab', idx >= 0 && appState.obsTool !== 'eliminar');
+    el.canvas.classList.toggle('is-delete', idx >= 0 && appState.obsTool === 'eliminar');
+  });
+
+  function endDrag() {
+    if (!appState.drag) return;
+    const idx = appState.drag.idx;
+    appState.drag = null;
+    renderer.editor.dragIdx = -1;
+    el.canvas.classList.remove('is-grabbing');
+    const [r, c] = appState.scenario.obstacles[idx];
+    commitObstacleEdit(`Obstáculo ${idx + 1} movido a ${toMm(r, c)} mm. Ejecuta de nuevo para comparar la lectura.`);
+  }
+  el.canvas.addEventListener('pointerup', endDrag);
+  el.canvas.addEventListener('pointercancel', endDrag);
+  el.canvas.addEventListener('pointerleave', () => {
+    if (!appState.drag) {
+      renderer.editor.hoverIdx = -1;
+      renderer.editor.ghost = null;
+      renderer.editor.tooltip = null;
+    }
+  });
+  el.canvas.addEventListener('contextmenu', (e) => {
+    if (!canEditObstacles()) return;
+    const pt = renderer.getPointFromPointer(e.clientX, e.clientY, appState.scenario);
+    if (!pt) return;
+    e.preventDefault();
+    const idx = obstacleIndexAt(pt);
+    if (idx >= 0) {
+      prepareEdit();
+      appState.scenario.obstacles.splice(idx, 1);
+      commitObstacleEdit(`Obstáculo eliminado. Quedan ${appState.scenario.obstacles.length}.`);
+    }
+  });
+
+  document.querySelectorAll('.obs-tool').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.obs-tool').forEach((b) => b.classList.toggle('is-active', b === btn));
+      appState.obsTool = btn.dataset.obsTool;
+      btn.blur();
+    });
+  });
+  el.obsRestoreBtn.addEventListener('click', () => {
+    selectScenario(appState.scenarioId, { restore: true });
+    setOutcome('is-idle', 'Mapa original', 'Se restauraron los obstáculos originales del escenario.');
+    el.obsRestoreBtn.blur();
+  });
+
+  el.stopBtn.addEventListener('click', () => { requestStop(); el.stopBtn.blur(); });
+  el.gameStopBtn.addEventListener('click', () => { requestStop(); el.gameStopBtn.blur(); });
+  el.compareBtn.addEventListener('click', compareMissions);
+  el.exportCsvBtn.addEventListener('click', exportRunsCsv);
+  el.clearRunsBtn.addEventListener('click', () => { appState.runs = []; renderRunsTable(); });
+
   // Event Wiring (blur buttons after click so Spacebar never activates focused toolbar buttons)
   el.scenarioTabs.forEach((btn) => {
     btn.addEventListener('click', () => { selectScenario(btn.dataset.scenario); btn.blur(); });
@@ -836,7 +1285,7 @@
 
   el.snippetBar.querySelectorAll('[data-snip]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const snip = SNIPPETS[btn.dataset.snip];
+      const snip = (appState.scenario.challenge5 ? SNIPPETS_C5 : SNIPPETS)[btn.dataset.snip];
       if (!snip) return;
       const pos = el.codeEditor.selectionStart;
       const val = el.codeEditor.value;
@@ -849,6 +1298,7 @@
 
   el.clearCodeBtn.addEventListener('click', () => {
     el.codeEditor.value = '';
+    appState.programLabel = 'Editor';
     appState.expectedText = null;
     appState.activeLine = null;
     appState.errorLine = null;
@@ -857,11 +1307,14 @@
   });
 
   el.loadBasicBtn.addEventListener('click', () => {
-    loadPresetById('lab_basica');
+    loadPresetById(appState.scenario.challenge5 ? 'mision_inicial' : 'lab_basica');
     el.codeEditor.focus();
   });
 
   el.codeEditor.addEventListener('input', () => {
+    if (appState.programLabel && !appState.programLabel.endsWith('(editado)')) {
+      appState.programLabel = `${appState.programLabel} (editado)`;
+    }
     appState.activeLine = null;
     appState.errorLine = null;
     appState.stepSession = null;
@@ -979,11 +1432,13 @@
   window.addEventListener('resize', () => renderer.resize());
 
   pythonEngine.init();
-  updateApiReference();
   renderSuiteList();
+  renderRunsTable();
   renderEditorOverlay();
-  resetSimulation(true);
+  selectScenario('cohete', { restore: true });
   renderer.resize();
+  // Carga la misión inicial desde ejemplos/ (si se abrió sin servidor, queda la prueba de color)
+  loadPresetById('mision_inicial');
 
   let lastTs = performance.now();
   function frameLoop(ts) {
@@ -1016,6 +1471,7 @@
     }
 
     physics.stepPhysics(dt);
+    if (appState.scenario.challenge5 && (appState.isRunning || appState.drag)) updateSensorPanel();
     renderer.render(
       physics,
       appState.scenario,

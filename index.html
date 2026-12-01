@@ -10,13 +10,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=spike1">
-  <script defer src="js/scenarios.js?v=spike1"></script>
-  <script defer src="js/simulator-core.js?v=spike1"></script>
-  <script defer src="js/python-engine.js?v=spike1"></script>
-  <script defer src="js/physics.js?v=spike1"></script>
-  <script defer src="js/renderer.js?v=spike1"></script>
-  <script defer src="js/app.js?v=spike1"></script>
+  <link rel="stylesheet" href="styles.css?v=c5a">
+  <script defer src="js/scenarios.js?v=c5a"></script>
+  <script defer src="js/simulator-core.js?v=c5a"></script>
+  <script defer src="js/python-engine.js?v=c5a"></script>
+  <script defer src="js/physics.js?v=c5a"></script>
+  <script defer src="js/renderer.js?v=c5a"></script>
+  <script defer src="js/app.js?v=c5a"></script>
 </head>
 <body>
   <header class="topbar">
@@ -33,7 +33,8 @@
     </div>
 
     <nav class="scenario-tabs" aria-label="Escenarios de simulación">
-      <button type="button" class="sc-tab is-active" data-scenario="oficial">Oficial 5×5</button>
+      <button type="button" class="sc-tab is-active" data-scenario="cohete">Cohete C#5</button>
+      <button type="button" class="sc-tab" data-scenario="oficial">Oficial 5×5</button>
       <button type="button" class="sc-tab" data-scenario="escombros">Escombros 6×6</button>
       <button type="button" class="sc-tab" data-scenario="modular">Modular 7×7</button>
       <button type="button" class="sc-tab" data-scenario="personalizado">Personalizado</button>
@@ -63,6 +64,7 @@
       <div id="game-hud-bar" class="game-hud-bar" hidden>
         <div class="game-hud-group">
           <select id="game-scenario-select" aria-label="Cambiar mapa en pantalla completa">
+            <option value="cohete">Cohete C#5</option>
             <option value="oficial">Oficial 5×5</option>
             <option value="escombros">Escombros 6×6</option>
             <option value="modular">Modular 7×7</option>
@@ -77,6 +79,10 @@
           <button type="button" id="game-run-btn" class="btn-primary btn-sm btn-icon">
             <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
             <span>Ejecutar</span>
+          </button>
+          <button type="button" id="game-stop-btn" class="btn-danger btn-sm btn-icon" disabled>
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+            <span>Detener</span>
           </button>
           <button type="button" id="game-step-btn" class="btn-secondary btn-sm btn-icon">
             <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
@@ -127,6 +133,33 @@
         </div>
       </div>
 
+      <div id="sensor-strip" class="hud-strip sensor-strip" hidden>
+        <div class="hud-cell">
+          <span class="hud-k">POSICIÓN · RUMBO</span>
+          <strong id="sen-pos" class="hud-v mono">100, 500 mm</strong>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-k">TIEMPO SIMULADO</span>
+          <strong id="sen-time" class="hud-v mono">0.0 s</strong>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-k">COLOR · PUERTO E</span>
+          <strong class="hud-v mono"><i id="sen-color-swatch" class="color-swatch"></i><span id="sen-color">—</span></strong>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-k">FUERZA · PUERTO F</span>
+          <strong id="sen-force" class="hud-v mono">0 dN · libre</strong>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-k">DISTANCIA · PUERTO D</span>
+          <strong id="sen-dist" class="hud-v mono">-1</strong>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-k">OPERACIONES</span>
+          <strong id="sen-ops" class="hud-v mono">0 / 2</strong>
+        </div>
+      </div>
+
       <div class="canvas-viewport">
         <canvas id="arena-canvas" aria-label="Pista de simulación espacial 2D"></canvas>
       </div>
@@ -154,7 +187,14 @@
           </button>
         </div>
 
-        <div class="legend-strip" aria-label="Leyenda del tablero">
+        <div id="legend-c5" class="legend-strip" aria-label="Leyenda de puertos" hidden>
+          <span><b class="port-tag">A·B</b>Motores</span>
+          <span><b class="port-tag">C</b>Garra</span>
+          <span><b class="port-tag port-d">D</b>Ultrasónico</span>
+          <span><b class="port-tag port-e">E</b>Color</span>
+          <span><b class="port-tag port-f">F</b>Fuerza</span>
+        </div>
+        <div id="legend-c4" class="legend-strip" aria-label="Leyenda del tablero">
           <span><i class="dot dot-rover"></i>Rover</span>
           <span><i class="dot dot-module"></i>Módulo</span>
           <span><i class="dot dot-delivery"></i>Ensamblaje</span>
@@ -192,6 +232,18 @@
         </div>
       </div>
 
+      <!-- Challenge #5: editor de obstáculos con el mouse -->
+      <div id="obstacle-editor-bar" class="sub-bar" hidden>
+        <div class="editor-tools" role="group" aria-label="Editor de obstáculos">
+          <span class="sub-title">OBSTÁCULOS:</span>
+          <button type="button" class="obs-tool tool-btn is-active" data-obs-tool="mover" title="Arrastra un obstáculo para moverlo">Mover</button>
+          <button type="button" class="obs-tool tool-btn" data-obs-tool="agregar" title="Haz clic en la mesa para agregar un obstáculo">Agregar</button>
+          <button type="button" class="obs-tool tool-btn" data-obs-tool="eliminar" title="Haz clic en un obstáculo para eliminarlo">Eliminar</button>
+          <button type="button" id="obs-restore-btn" class="btn-chip">Mapa original</button>
+        </div>
+        <span id="obs-hint" class="obs-hint">Arrastra para mover · clic derecho elimina · se conservan al reiniciar</span>
+      </div>
+
       <!-- Custom Scenario Builder Bar -->
       <div id="map-editor-bar" class="sub-bar" hidden>
         <div class="editor-tools" role="group" aria-label="Herramientas de edición de mapa">
@@ -225,8 +277,17 @@
 
         <div class="preset-group">
           <select id="preset-select" aria-label="Seleccionar plantilla o caso de prueba">
+            <optgroup label="Challenge #5 · Cohete (SPIKE App 3)">
+              <option value="mision_inicial" selected>Misión inicial (ejemplos/mision_inicial.py)</option>
+              <option value="mision_optimizada">Misión optimizada (ejemplos/mision_optimizada.py)</option>
+              <option value="c5_color">Prueba 1 · Marca de color (E)</option>
+              <option value="c5_fuerza">Prueba 2 · Contacto (F)</option>
+              <option value="c5_distancia">Prueba 3 · Obstáculo ultrasónico (D)</option>
+              <option value="c5_no_admitida">Prueba 4 · Instrucción no admitida</option>
+              <option value="c5_ciclo">Prueba 5 · Ciclo infinito (límite)</option>
+            </optgroup>
             <optgroup label="SPIKE Prime Hub Real (Python 3)">
-              <option value="lab_basica" selected>SPIKE 0. Plantilla básica (Hub real)</option>
+              <option value="lab_basica">SPIKE 0. Plantilla básica (Hub real)</option>
               <option value="spike_mision">SPIKE 1. Misión completa Motores + Garra (5×5)</option>
               <option value="spike_sonar">SPIKE 2. Navegación con Sonar (Escombros 6×6)</option>
               <option value="spike_app3">SPIKE 3. API SPIKE App 3 async (5×5)</option>
@@ -281,6 +342,10 @@
             <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
             <span>Ejecutar</span>
           </button>
+          <button type="button" id="stop-btn" class="btn-danger btn-icon" disabled title="Detener la ejecución en curso">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+            <span>Detener</span>
+          </button>
           <button type="button" id="step-btn" class="btn-secondary btn-icon">
             <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
             <span>Paso</span>
@@ -304,6 +369,9 @@
           </button>
           <button type="button" class="dock-tab" data-tab="bitacora" role="tab" aria-selected="false">
             Bitácora (<span id="log-count">0</span>)
+          </button>
+          <button type="button" class="dock-tab" data-tab="pruebas5" role="tab" aria-selected="false">
+            Pruebas C#5 (<span id="runs-count">0</span>)
           </button>
           <button type="button" class="dock-tab" data-tab="rubrica" role="tab" aria-selected="false">
             Pruebas Challenge #4
@@ -344,7 +412,7 @@
                     <th>Acción</th>
                     <th>Resultado</th>
                     <th>Pos</th>
-                    <th>Energía</th>
+                    <th id="log-last-col">Energía</th>
                   </tr>
                 </thead>
                 <tbody id="log-tbody">
@@ -353,6 +421,38 @@
               </table>
             </div>
             <pre id="text-map-pre" class="text-map-pre"></pre>
+          </div>
+        </div>
+
+        <!-- Tab C#5: registro de ejecuciones y comparación inicial vs optimizada -->
+        <div id="tab-pruebas5" class="dock-panel" role="tabpanel" hidden>
+          <div class="suite-bar">
+            <span>Cada ejecución en <strong>Cohete C#5</strong> queda registrada con el escenario usado.</span>
+            <div class="suite-actions">
+              <button type="button" id="compare-btn" class="btn-primary btn-sm">Comparar inicial vs optimizada</button>
+              <button type="button" id="export-csv-btn" class="btn-chip">Exportar CSV</button>
+              <button type="button" id="clear-runs-btn" class="btn-chip">Limpiar</button>
+            </div>
+          </div>
+          <div class="log-scroll">
+            <table class="log-table runs-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Programa</th>
+                  <th>Obstáculos (mm)</th>
+                  <th>Tiempo</th>
+                  <th>Operaciones</th>
+                  <th>Contactos</th>
+                  <th>Err. alin.</th>
+                  <th>Desvío</th>
+                  <th>Resultado</th>
+                </tr>
+              </thead>
+              <tbody id="runs-tbody">
+                <tr><td colspan="9" class="empty-cell">Ejecuta una misión en el escenario Cohete C#5.</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
 

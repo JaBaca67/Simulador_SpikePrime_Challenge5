@@ -15,6 +15,112 @@
     return diff;
   }
 
+  // Montaje de sensores del Challenge #5 (en celdas de 200 mm). Debe coincidir con python-engine.js.
+  const SENSOR_GEOMETRY = {
+    cellMm: 200,
+    forceTip: 0.42,
+    distOffset: 0.36,
+    colorOffset: 0.30,
+    grabOffset: 0.55,
+    compRadius: 0.15,
+    contactTol: 0.05,
+    distMinMm: 40,
+    distMaxMm: 2000
+  };
+
+  // Réplica en JS de los sensores simulados en Python: permite ver las lecturas en vivo
+  // mientras se editan los obstáculos, antes de ejecutar el programa.
+  function computeSensorsC5(sc, rover, comps) {
+    const G = SENSOR_GEOMETRY;
+    const half = sc.obstacleHalf ?? 0.46;
+    const boxes = sc.obstacles.map(([r, c]) => [c - half, r - half, c + half, r + half]);
+    const ca = Math.cos(rover.angle);
+    const sa = Math.sin(rover.angle);
+    const fwd = (off) => [rover.x + ca * off, rover.y + sa * off];
+
+    // Ultrasónico (slab ray-AABB + rayo-círculo)
+    const [ox, oy] = fwd(G.distOffset);
+    let best = null;
+    boxes.forEach((b) => {
+      let tmin = -1e9;
+      let tmax = 1e9;
+      const axes = [[ox, ca, b[0], b[2]], [oy, sa, b[1], b[3]]];
+      for (const [o, d, lo, hi] of axes) {
+        if (Math.abs(d) < 1e-9) {
+          if (o < lo || o > hi) return;
+        } else {
+          let t1 = (lo - o) / d;
+          let t2 = (hi - o) / d;
+          if (t1 > t2) [t1, t2] = [t2, t1];
+          tmin = Math.max(tmin, t1);
+          tmax = Math.min(tmax, t2);
+          if (tmin > tmax) return;
+        }
+      }
+      if (tmax < 0) return;
+      const t = Math.max(0, tmin);
+      if (best === null || t < best) best = t;
+    });
+    comps.forEach((c) => {
+      if (c.state === 'a bordo') return;
+      const fx = ox - c.x;
+      const fy = oy - c.y;
+      const bq = fx * ca + fy * sa;
+      const cq = fx * fx + fy * fy - G.compRadius * G.compRadius;
+      const disc = bq * bq - cq;
+      if (disc < 0) return;
+      const s = Math.sqrt(disc);
+      let t = -bq - s;
+      if (t < 0) t = -bq + s >= 0 ? 0 : null;
+      if (t !== null && (best === null || t < best)) best = t;
+    });
+    if (sc.sonarSeesWalls !== false) {
+      const tx = ca > 1e-9 ? (sc.cols + 0.5 - ox) / ca : ca < -1e-9 ? (0.5 - ox) / ca : 1e9;
+      const ty = sa > 1e-9 ? (sc.rows + 0.5 - oy) / sa : sa < -1e-9 ? (0.5 - oy) / sa : 1e9;
+      const tw = Math.max(0, Math.min(tx, ty));
+      if (best === null || tw < best) best = tw;
+    }
+    let distMm = -1;
+    if (best !== null) {
+      const mm = best * G.cellMm;
+      distMm = mm < G.distMinMm || mm > G.distMaxMm ? -1 : Math.round(mm);
+    }
+
+    // Color (marca bajo el sensor)
+    const [px, py] = fwd(G.colorOffset);
+    let color = sc.floorColor || 'black';
+    if (px < 0.5 || px > sc.cols + 0.5 || py < 0.5 || py > sc.rows + 0.5) {
+      color = 'black';
+    } else {
+      const marks = sc.marks || [];
+      for (let i = marks.length - 1; i >= 0; i -= 1) {
+        const m = marks[i];
+        if (Math.abs(px - m.col) <= (m.w ?? 1) / 2 && Math.abs(py - m.row) <= (m.h ?? 1) / 2) {
+          color = m.color;
+          break;
+        }
+      }
+    }
+
+    // Fuerza (punta frontal)
+    const [tx, ty] = fwd(G.forceTip);
+    let gap = 1e9;
+    boxes.forEach((b) => {
+      const ddx = Math.max(b[0] - tx, 0, tx - b[2]);
+      const ddy = Math.max(b[1] - ty, 0, ty - b[3]);
+      gap = Math.min(gap, Math.hypot(ddx, ddy));
+    });
+    comps.forEach((c) => {
+      if (c.state === 'disponible' || c.state === 'suelta') {
+        gap = Math.min(gap, Math.max(0, Math.hypot(tx - c.x, ty - c.y) - G.compRadius));
+      }
+    });
+    gap = Math.min(gap, Math.max(0, Math.min(tx - 0.5, sc.cols + 0.5 - tx, ty - 0.5, sc.rows + 0.5 - ty)));
+    const forceDn = gap > G.contactTol ? 0 : Math.round(30 + 70 * (1 - Math.max(0, gap) / G.contactTol));
+
+    return { distMm, color, forceDn, rayLen: best };
+  }
+
   class PhysicsWorld {
     constructor(scenario, initialState) {
       this.scenario = scenario;
@@ -51,7 +157,43 @@
       };
       this.activeAnim = null;
       this.manualCollisionCooldown = 0;
+      this.abortRequested = false;
+      this.c5 = Boolean(scenario.challenge5);
+      this.comps = [];
+      this.trail = [];
+      this.sensors = { distMm: -1, color: 'black', forceDn: 0, t: 0, rayLen: null };
       this.sonarCm = this.computeSonarCm();
+      this._resetC5(scenario);
+    }
+
+    _resetC5(scenario) {
+      this.c5 = Boolean(scenario.challenge5);
+      this.comps = (scenario.components || []).map((c) => ({
+        id: c.id,
+        label: c.label,
+        x: c.col,
+        y: c.row,
+        state: 'disponible'
+      }));
+      this.trail = [[this.rover.x, this.rover.y]];
+      this.sensors.t = 0;
+      this.refreshSensors();
+    }
+
+    // Recalcula las lecturas de sensores con el estado actual (se usa al editar el escenario).
+    refreshSensors() {
+      if (!this.c5) return;
+      const s = computeSensorsC5(this.scenario, this.rover, this.comps);
+      this.sensors.distMm = s.distMm;
+      this.sensors.color = s.color;
+      this.sensors.forceDn = s.forceDn;
+      this.sensors.rayLen = s.rayLen;
+      this.sonarCm = s.distMm >= 0 ? s.distMm / 10 : -1;
+    }
+
+    // Detener: corta la animación en curso y deja el robot donde está.
+    abort() {
+      this.abortRequested = true;
     }
 
     computeSonarCm() {
@@ -85,7 +227,9 @@
       this.impactAlpha = 0;
       this.activeAnim = null;
       this.manualCollisionCooldown = 0;
+      this.abortRequested = false;
       this.snapToState(state, scenario);
+      this._resetC5(this.scenario);
     }
 
     snapToState(state, scenario) {
@@ -410,6 +554,28 @@
       this.rover.mass = this.moduleState === 'a bordo' ? 2.9 : 1.8;
       this.sonarCm = f.sonarCm ?? this.computeSonarCm();
       this.gyroDeg = f.gyroDeg ?? 0;
+      if (this.c5) {
+        if (Array.isArray(f.comps)) {
+          f.comps.forEach(([cx, cy, st], i) => {
+            if (this.comps[i]) {
+              this.comps[i].x = cx;
+              this.comps[i].y = cy;
+              this.comps[i].state = st;
+            }
+          });
+        }
+        if (f.distMm !== undefined) {
+          this.sensors.distMm = f.distMm;
+          this.sensors.color = f.color;
+          this.sensors.forceDn = f.forceDn;
+          this.sensors.t = f.t;
+          this.sensors.rayLen = f.distMm >= 0 ? f.distMm / SENSOR_GEOMETRY.cellMm : null;
+        }
+        const last = this.trail[this.trail.length - 1];
+        if (!last || Math.hypot(last[0] - f.x, last[1] - f.y) > 0.03) {
+          this.trail.push([f.x, f.y]);
+        }
+      }
     }
 
     _playTrajectoryFrames(stepRecord, spd) {
@@ -448,8 +614,27 @@
               sonarCm: Math.round(f0.sonarCm + (f1.sonarCm - f0.sonarCm) * alpha),
               gyroDeg: Math.round(f0.gyroDeg + (f1.gyroDeg - f0.gyroDeg) * alpha)
             };
+            if (f1.comps) {
+              interp.comps = f1.comps.map((c1, k) => {
+                const c0 = (f0.comps && f0.comps[k]) || c1;
+                return [c0[0] + (c1[0] - c0[0]) * alpha, c0[1] + (c1[1] - c0[1]) * alpha, c1[2]];
+              });
+              const src = alpha < 0.5 ? f0 : f1;
+              interp.distMm = src.distMm;
+              interp.color = src.color;
+              interp.forceDn = src.forceDn;
+              interp.t = Math.round((f0.t ?? 0) + ((f1.t ?? 0) - (f0.t ?? 0)) * alpha);
+            }
 
             this._applyFrame(interp);
+
+            if (this.abortRequested) {
+              this.rover.vx = 0;
+              this.rover.vy = 0;
+              this.activeAnim = null;
+              resolve();
+              return;
+            }
             const cr = Math.max(1, Math.min(this.scenario.rows, Math.round(interp.y)));
             const cc = Math.max(1, Math.min(this.scenario.cols, Math.round(interp.x)));
             if (cr !== lastVisited[0] || cc !== lastVisited[1]) {
@@ -683,7 +868,7 @@
     }
   }
 
-  const api = { PhysicsWorld };
+  const api = { PhysicsWorld, SENSOR_GEOMETRY, computeSensorsC5 };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
   } else {

@@ -544,6 +544,8 @@ def ejecutar_codigo_laboratorio(codigo: str, scenario_json: str) -> str:
         rec["gyroDeg"] = _gyro_deg()
         rec["simTimeMs"] = int(state["simTimeMs"])
         if c5:
+            rec["posMm"] = [int(round((state["x"] - 0.5) * CELL_SIZE_CM * 10.0)),
+                            int(round((state["y"] - 0.5) * CELL_SIZE_CM * 10.0))]
             rec["sensors"] = _sensor_snapshot()
             rec["opsAfter"] = len(state["operations"])
             rec["contactsAfter"] = state["contacts"]
