@@ -47,6 +47,23 @@
     }
   };
 
+  // Ambientación de cada mapa. El tapete siempre es claro (el sensor de color lo lee como blanco);
+  // cambia el entorno, la textura sutil del tapete y el aspecto de los obstáculos.
+  const THEMES = {
+    tierra: { frame: '#14171c', mat: '#ecebe4', grid: '#cfcbbd', gridMinor: '#e0ddd2', wall: '#3b4150', obstacle: 'hazard', stars: 0, speck: null },
+    luna: { frame: '#07080d', mat: '#e6e6e3', grid: '#c6c6c2', gridMinor: '#dadad6', wall: '#5b5f68', obstacle: 'rock', rock: ['#a3a5aa', '#686b72', '#d2d4d8'], stars: 90, speck: 'rgba(80,82,90,0.09)', decor: 'craters' },
+    marte: { frame: '#170805', mat: '#f2e7dd', grid: '#dcc5b2', gridMinor: '#ecdacb', wall: '#6b3a26', obstacle: 'rock', rock: ['#b9582f', '#7a3418', '#e08a5a'], stars: 60, speck: 'rgba(160,72,30,0.09)', decor: 'dust' },
+    europa: { frame: '#050d18', mat: '#eaf2f7', grid: '#c4d6e2', gridMinor: '#dae6ee', wall: '#35587a', obstacle: 'ice', stars: 110, speck: 'rgba(70,120,165,0.08)', decor: 'cracks' }
+  };
+  // Generador pseudoaleatorio determinista (las texturas no cambian entre cuadros)
+  function seeded(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
   class ArenaRenderer {
     constructor(canvas) {
       this.canvas = canvas;
@@ -347,12 +364,25 @@
       const bh = cs * rows;
       const P = (row, col) => this._cellCenter(row, col);
 
-      ctx.fillStyle = PALETTE.frameBg;
+      const theme = THEMES[scenario.theme] || THEMES.tierra;
+      this.theme = theme;
+      ctx.fillStyle = theme.frame;
       ctx.fillRect(0, 0, W, H);
+      if (theme.stars) {
+        const rnd = seeded(7 + theme.stars);
+        for (let i = 0; i < theme.stars; i += 1) {
+          const sx = rnd() * W;
+          const sy = rnd() * H;
+          const tw = 0.35 + 0.65 * Math.abs(Math.sin(timeSec * (0.6 + rnd()) + i));
+          ctx.fillStyle = 'rgba(255,255,255,' + ((0.25 + rnd() * 0.55) * tw).toFixed(3) + ')';
+          const big = rnd() < 0.15 ? 2 : 1;
+          ctx.fillRect(sx, sy, big, big);
+        }
+      }
 
       // Regla en milímetros (cada línea = 200 mm)
       ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
-      ctx.fillStyle = PALETTE.axisText;
+      ctx.fillStyle = theme.stars ? '#9aa4b2' : PALETTE.axisText;
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
       for (let c = 0; c <= cols; c += 1) ctx.fillText(String(c * 200), ox + c * cs, oy - 14);
@@ -360,15 +390,14 @@
       for (let r = 0; r <= rows; r += 1) ctx.fillText(String(r * 200), ox - 6, oy + r * cs);
 
       // Tapete claro con cuadrícula de 200 mm y marcas finas cada 100 mm
-      ctx.fillStyle = C5.mat;
-      ctx.fillRect(ox, oy, bw, bh);
-      ctx.strokeStyle = C5.gridMinor;
+      ctx.drawImage(this._matTexture(theme, scenario.theme || 'tierra', bw, bh), ox, oy);
+      ctx.strokeStyle = theme.gridMinor;
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let c = 0.5; c < cols; c += 1) { ctx.moveTo(ox + c * cs, oy); ctx.lineTo(ox + c * cs, oy + bh); }
       for (let r = 0.5; r < rows; r += 1) { ctx.moveTo(ox, oy + r * cs); ctx.lineTo(ox + bw, oy + r * cs); }
       ctx.stroke();
-      ctx.strokeStyle = C5.grid;
+      ctx.strokeStyle = theme.grid;
       ctx.beginPath();
       for (let c = 1; c < cols; c += 1) { ctx.moveTo(ox + c * cs, oy); ctx.lineTo(ox + c * cs, oy + bh); }
       for (let r = 1; r < rows; r += 1) { ctx.moveTo(ox, oy + r * cs); ctx.lineTo(ox + bw, oy + r * cs); }
@@ -421,7 +450,7 @@
       }
 
       // Borde de la mesa (sólido)
-      ctx.strokeStyle = C5.wall;
+      ctx.strokeStyle = theme.wall;
       ctx.lineWidth = 4;
       ctx.strokeRect(ox - 2, oy - 2, bw + 4, bh + 4);
 
@@ -446,12 +475,12 @@
       const half = scenario.obstacleHalf ?? 0.46;
       const ed = this.editor || {};
       scenario.obstacles.forEach(([r, c], idx) => {
-        this._drawObstacleC5(r, c, half, cs, idx === ed.hoverIdx, idx === ed.dragIdx);
+        this._drawObstacleC5(r, c, half, cs, idx === ed.hoverIdx, idx === ed.dragIdx, idx);
       });
       if (ed.ghost) {
         ctx.save();
         ctx.globalAlpha = 0.45;
-        this._drawObstacleC5(ed.ghost[0], ed.ghost[1], half, cs, true, false);
+        this._drawObstacleC5(ed.ghost[0], ed.ghost[1], half, cs, true, false, scenario.obstacles.length);
         ctx.restore();
       }
 
@@ -493,7 +522,22 @@
       // Efectos de impacto
       this._drawEffects(physics, cs);
 
-      // Coordenadas del obstáculo bajo el puntero (editor)
+      // Elemento editable bajo el puntero (pieza, plataforma o salida)
+      if (ed.hoverItem) {
+        const hi = ed.hoverItem;
+        const { cx, cy } = P(hi.row, hi.col);
+        ctx.save();
+        ctx.strokeStyle = ed.blocked ? PALETTE.danger : '#0078d4';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        if (hi.shape === 'circle') ctx.arc(cx, cy, hi.size * cs, 0, Math.PI * 2);
+        else ctx.rect(cx - hi.size * cs, cy - hi.size * cs, hi.size * 2 * cs, hi.size * 2 * cs);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Coordenadas del elemento bajo el puntero (editor)
       if (ed.tooltip) {
         const { text, row, col } = ed.tooltip;
         const { cx, cy } = P(row, col);
@@ -510,32 +554,171 @@
       }
     }
 
-    _drawObstacleC5(row, col, half, cs, hover, dragging) {
+    // Textura del tapete (se calcula una vez por tema y tamaño)
+    _matTexture(theme, key, bw, bh) {
+      const id = key + '|' + bw + '|' + bh;
+      if (this._matCache && this._matCache.id === id) return this._matCache.canvas;
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(bw));
+      c.height = Math.max(1, Math.round(bh));
+      const g = c.getContext('2d');
+      g.fillStyle = theme.mat;
+      g.fillRect(0, 0, c.width, c.height);
+      const rnd = seeded(bw * 31 + bh);
+      if (theme.speck) {
+        g.fillStyle = theme.speck;
+        for (let i = 0; i < (c.width * c.height) / 90; i += 1) {
+          const r = rnd() * 1.6 + 0.3;
+          g.beginPath();
+          g.arc(rnd() * c.width, rnd() * c.height, r, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      if (theme.decor === 'craters') {
+        for (let i = 0; i < 9; i += 1) {
+          const x = rnd() * c.width;
+          const y = rnd() * c.height;
+          const r = 8 + rnd() * 26;
+          g.strokeStyle = 'rgba(70,72,80,0.10)';
+          g.lineWidth = 2;
+          g.beginPath();
+          g.arc(x, y, r, 0, Math.PI * 2);
+          g.stroke();
+          g.strokeStyle = 'rgba(255,255,255,0.35)';
+          g.beginPath();
+          g.arc(x, y, r - 2, Math.PI * 0.9, Math.PI * 1.6);
+          g.stroke();
+        }
+      } else if (theme.decor === 'dust') {
+        for (let i = 0; i < 14; i += 1) {
+          const y = rnd() * c.height;
+          const grd = g.createLinearGradient(0, y, c.width, y + 30);
+          grd.addColorStop(0, 'rgba(190,100,50,0)');
+          grd.addColorStop(0.5, 'rgba(190,100,50,0.06)');
+          grd.addColorStop(1, 'rgba(190,100,50,0)');
+          g.fillStyle = grd;
+          g.fillRect(0, y, c.width, 6 + rnd() * 18);
+        }
+      } else if (theme.decor === 'cracks') {
+        g.strokeStyle = 'rgba(90,140,180,0.16)';
+        g.lineWidth = 1.2;
+        for (let i = 0; i < 16; i += 1) {
+          let x = rnd() * c.width;
+          let y = rnd() * c.height;
+          g.beginPath();
+          g.moveTo(x, y);
+          for (let k = 0; k < 6; k += 1) {
+            x += (rnd() - 0.5) * 60;
+            y += (rnd() - 0.5) * 60;
+            g.lineTo(x, y);
+          }
+          g.stroke();
+        }
+      }
+      this._matCache = { id, canvas: c };
+      return c;
+    }
+
+    _drawObstacleC5(row, col, half, cs, hover, dragging, idx = 0) {
       const ctx = this.ctx;
       const { cx, cy } = this._cellCenter(row, col);
       const s = half * cs;
+      const theme = this.theme || THEMES.tierra;
       ctx.save();
-      ctx.fillStyle = 'rgba(0,0,0,0.28)';
-      ctx.fillRect(cx - s + 3, cy - s + 4, s * 2, s * 2);
-      ctx.fillStyle = dragging ? '#4b5563' : '#2f343f';
-      ctx.fillRect(cx - s, cy - s, s * 2, s * 2);
-      ctx.beginPath();
-      ctx.rect(cx - s, cy - s, s * 2, s * 2);
-      ctx.clip();
-      ctx.strokeStyle = '#f5c400';
-      ctx.lineWidth = Math.max(2, cs * 0.035);
-      ctx.globalAlpha = 0.55;
-      for (let d = -s * 2; d <= s * 2; d += cs * 0.16) {
-        ctx.beginPath();
-        ctx.moveTo(cx + d - s, cy + s);
-        ctx.lineTo(cx + d + s, cy - s);
+      if (theme.obstacle === 'rock') {
+        // Roca: silueta irregular que ocupa casi todo el bloque sólido (160 mm)
+        const rnd = seeded(idx * 977 + 13);
+        const n = 11;
+        const pts = [];
+        for (let k = 0; k < n; k += 1) {
+          const a = (k / n) * Math.PI * 2;
+          const rad = s * (1.02 + rnd() * 0.18);
+          const px = Math.max(-s * 1.04, Math.min(s * 1.04, Math.cos(a) * rad));
+          const py = Math.max(-s * 1.04, Math.min(s * 1.04, Math.sin(a) * rad));
+          pts.push([cx + px, cy + py]);
+        }
+        const path = () => {
+          ctx.beginPath();
+          pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+          ctx.closePath();
+        };
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.translate(3, 5);
+        path();
+        ctx.fill();
+        ctx.translate(-3, -5);
+        const grd = ctx.createRadialGradient(cx - s * 0.4, cy - s * 0.45, s * 0.1, cx, cy, s * 1.25);
+        grd.addColorStop(0, theme.rock[2]);
+        grd.addColorStop(0.5, theme.rock[0]);
+        grd.addColorStop(1, theme.rock[1]);
+        ctx.fillStyle = dragging ? theme.rock[2] : grd;
+        path();
+        ctx.fill();
+        ctx.strokeStyle = hover ? PALETTE.roverTrim : 'rgba(0,0,0,0.45)';
+        ctx.lineWidth = hover ? 2.5 : 1.2;
         ctx.stroke();
+        for (let k = 0; k < 4; k += 1) {
+          ctx.fillStyle = 'rgba(0,0,0,0.16)';
+          ctx.beginPath();
+          ctx.arc(cx + (rnd() - 0.5) * s, cy + (rnd() - 0.5) * s, s * (0.08 + rnd() * 0.12), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (theme.obstacle === 'ice') {
+        // Bloque de hielo translúcido con brillo y grieta
+        ctx.fillStyle = 'rgba(20,60,100,0.25)';
+        ctx.fillRect(cx - s + 3, cy - s + 5, s * 2, s * 2);
+        const grd = ctx.createLinearGradient(cx - s, cy - s, cx + s, cy + s);
+        grd.addColorStop(0, '#f2fbff');
+        grd.addColorStop(0.45, '#9fd4f0');
+        grd.addColorStop(1, '#4f95c4');
+        ctx.fillStyle = grd;
+        ctx.globalAlpha = dragging ? 0.7 : 0.95;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(cx - s, cy - s, s * 2, s * 2, s * 0.18);
+        else ctx.rect(cx - s, cy - s, s * 2, s * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = hover ? PALETTE.roverTrim : '#2f6f9c';
+        ctx.lineWidth = hover ? 2.5 : 1.4;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - s * 0.7, cy - s * 0.35);
+        ctx.lineTo(cx - s * 0.35, cy - s * 0.7);
+        ctx.stroke();
+        const rnd = seeded(idx * 131 + 7);
+        ctx.strokeStyle = 'rgba(30,80,120,0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        let x = cx + (rnd() - 0.5) * s;
+        let y = cy - s * 0.9;
+        ctx.moveTo(x, y);
+        for (let k = 0; k < 4; k += 1) { x += (rnd() - 0.5) * s * 0.6; y += s * 0.45; ctx.lineTo(x, y); }
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillRect(cx - s + 3, cy - s + 4, s * 2, s * 2);
+        ctx.fillStyle = dragging ? '#4b5563' : '#2f343f';
+        ctx.fillRect(cx - s, cy - s, s * 2, s * 2);
+        ctx.beginPath();
+        ctx.rect(cx - s, cy - s, s * 2, s * 2);
+        ctx.clip();
+        ctx.strokeStyle = '#f5c400';
+        ctx.lineWidth = Math.max(2, cs * 0.035);
+        ctx.globalAlpha = 0.55;
+        for (let d = -s * 2; d <= s * 2; d += cs * 0.16) {
+          ctx.beginPath();
+          ctx.moveTo(cx + d - s, cy + s);
+          ctx.lineTo(cx + d + s, cy - s);
+          ctx.stroke();
+        }
+        ctx.restore();
+        ctx.save();
+        ctx.strokeStyle = hover ? PALETTE.roverTrim : '#111827';
+        ctx.lineWidth = hover ? 2.5 : 1.5;
+        ctx.strokeRect(cx - s, cy - s, s * 2, s * 2);
       }
-      ctx.restore();
-      ctx.save();
-      ctx.strokeStyle = hover ? PALETTE.roverTrim : '#111827';
-      ctx.lineWidth = hover ? 2.5 : 1.5;
-      ctx.strokeRect(cx - s, cy - s, s * 2, s * 2);
       ctx.restore();
     }
 
@@ -651,162 +834,276 @@
       ctx.restore();
     }
 
+    // Robot SPIKE Prime en vista superior, con piezas estilo LEGO Technic (mismo modelo que el visor 3D).
+    // Unidad u = 1 celda = 200 mm. Ejes locales: +x adelante, +y derecha.
     _drawSpikeRobot(physics, simState, cs) {
       const ctx = this.ctx;
       const rv = physics.rover;
       const { cx, cy } = this._cellCenter(rv.y, rv.x);
-      const u = cs; // 1 unidad = 1 celda = 200 mm
+      const u = cs;
       const err = simState.missionStatus === 'error';
+      const detail = u >= 48;
       const rr = (x, y, w, h, rad) => {
         ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(x * u, y * u, w * u, h * u, rad * u);
         else ctx.rect(x * u, y * u, w * u, h * u);
       };
+      const dot = (x, y, r, color) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x * u, y * u, r * u, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      // Brillo de plástico: degradado de claro (arriba-izquierda) a la base
+      const gloss = (x, y, w, h, base, light) => {
+        const g = ctx.createLinearGradient(x * u, y * u, (x + w) * u, (y + h) * u);
+        g.addColorStop(0, light);
+        g.addColorStop(0.55, base);
+        g.addColorStop(1, base);
+        return g;
+      };
+      // Viga Technic: cuerpo redondeado con agujeros cada 8 mm (0.04 u)
+      const beam = (x, y, len, color, vertical = false) => {
+        const w = vertical ? 0.04 : len;
+        const h = vertical ? len : 0.04;
+        ctx.fillStyle = color;
+        rr(x, y, w, h, 0.02);
+        ctx.fill();
+        if (!detail) return;
+        const n = Math.round(len / 0.04);
+        for (let k = 0; k < n; k += 1) {
+          const px = vertical ? x + 0.02 : x + 0.02 + k * 0.04;
+          const py = vertical ? y + 0.02 + k * 0.04 : y + 0.02;
+          dot(px, py, 0.011, 'rgba(10,12,16,0.75)');
+        }
+      };
+
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(rv.angle);
 
-      // Sombra
-      ctx.fillStyle = 'rgba(0,0,0,0.28)';
-      rr(-0.3 + 0.015, -0.37 + 0.02, 0.62, 0.74, 0.06);
+      // Sombra suave
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.45)';
+      ctx.shadowBlur = u * 0.12;
+      ctx.shadowOffsetX = u * 0.025;
+      ctx.shadowOffsetY = u * 0.035;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      rr(-0.36, -0.34, 0.8, 0.68, 0.08);
       ctx.fill();
+      ctx.restore();
 
-      // Ruedas (56 mm) con banda que gira
+      // Chasis: vigas azules laterales y travesaños grises
+      beam(-0.36, -0.13, 0.6, '#078bc9');
+      beam(-0.36, 0.09, 0.6, '#078bc9');
+      beam(-0.33, -0.13, 0.26, '#a0a5a9', true);
+      beam(0.2, -0.13, 0.26, '#a0a5a9', true);
+      // Rueda loca trasera
+      dot(-0.34, 0, 0.045, '#1b1d20');
+      dot(-0.34, 0, 0.028, '#d8dde3');
+      dot(-0.35, -0.01, 0.01, '#ffffff');
+
+      // Ruedas 56 mm: neumático con dibujo que avanza y llanta gris
       [-1, 1].forEach((side) => {
-        ctx.fillStyle = '#1f2125';
-        rr(-0.14, side > 0 ? 0.29 : -0.37, 0.28, 0.08, 0.025);
+        const y0 = side > 0 ? 0.26 : -0.33;
+        ctx.fillStyle = '#17181a';
+        rr(-0.15, y0, 0.3, 0.07, 0.03);
         ctx.fill();
-        ctx.strokeStyle = '#4b5058';
-        ctx.lineWidth = 1;
-        const phase = ((Math.abs(rv.wheelPhase) * 0.6) % 1) * 0.07;
-        for (let k = -0.14 + phase; k < 0.14; k += 0.07) {
+        ctx.save();
+        rr(-0.15, y0, 0.3, 0.07, 0.03);
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(255,255,255,0.13)';
+        ctx.lineWidth = Math.max(1, u * 0.008);
+        const phase = ((((rv.wheelPhase * 0.6) % 1) + 1) % 1) * 0.05;
+        for (let k = -0.17 + phase; k < 0.17; k += 0.05) {
           ctx.beginPath();
-          ctx.moveTo(k * u, (side > 0 ? 0.29 : -0.37) * u);
-          ctx.lineTo(k * u, (side > 0 ? 0.37 : -0.29) * u);
+          ctx.moveTo(k * u, y0 * u);
+          ctx.lineTo((k + 0.02) * u, (y0 + 0.07) * u);
           ctx.stroke();
+        }
+        ctx.restore();
+        ctx.fillStyle = '#a0a5a9';
+        rr(-0.085, y0 + (side > 0 ? 0.0 : 0.045), 0.17, 0.025, 0.01);
+        ctx.fill();
+      });
+
+      // Motores grandes A (izquierda) y B (derecha): blancos con agujeros y rotor
+      [-1, 1].forEach((side) => {
+        const y0 = side > 0 ? 0.13 : -0.26;
+        ctx.fillStyle = gloss(-0.22, y0, 0.36, 0.13, '#e9e9e4', '#ffffff');
+        rr(-0.22, y0, 0.36, 0.13, 0.045);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(80,86,96,0.55)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        if (detail) {
+          for (let k = 0; k < 6; k += 1) dot(-0.18 + k * 0.045, y0 + 0.035, 0.01, 'rgba(38,40,44,0.7)');
+        }
+        const ry = y0 + (side > 0 ? 0.11 : 0.02);
+        dot(0, ry, 0.032, '#a0a5a9');
+        if (detail) {
+          ctx.fillStyle = '#26282c';
+          ctx.fillRect(-0.02 * u, (ry - 0.005) * u, 0.04 * u, 0.01 * u);
+          ctx.fillRect(-0.005 * u, (ry - 0.02) * u, 0.01 * u, 0.04 * u);
         }
       });
 
-      // Motores grandes A (izquierda) y B (derecha)
-      [-1, 1].forEach((side) => {
-        ctx.fillStyle = '#f4f4f2';
-        rr(-0.2, side > 0 ? 0.12 : -0.29, 0.36, 0.17, 0.05);
-        ctx.fill();
-        ctx.strokeStyle = '#9aa0a8';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.fillStyle = '#5f6670';
-        ctx.beginPath();
-        ctx.arc(0, side * 0.205 * u, 0.045 * u, 0, Math.PI * 2);
-        ctx.fill();
-      });
+      // Cables negros desde los puertos del hub
+      if (detail) {
+        ctx.strokeStyle = 'rgba(25,27,30,0.85)';
+        ctx.lineWidth = Math.max(1.5, u * 0.014);
+        ctx.lineCap = 'round';
+        [[-0.19, -1, -0.12, -0.22], [-0.19, 1, -0.12, 0.22], [-0.06, -1, 0.17, -0.1], [-0.06, 1, 0.36, 0.12], [0.07, -1, 0.28, -0.05], [0.07, 1, 0.42, 0.04]]
+          .forEach(([px, side, tx, ty]) => {
+            ctx.beginPath();
+            ctx.moveTo(px * u, side * 0.15 * u);
+            ctx.quadraticCurveTo((px + 0.04) * u, side * 0.24 * u, tx * u, ty * u);
+            ctx.stroke();
+          });
+      }
 
-      // Garra (motor C): brazos y mordazas
-      const jawY = 0.12 + physics.claw.jawOpen * 0.08;
-      const reach = 0.55 + (physics.claw.extension - 0.38) * 0.05;
-      ctx.strokeStyle = '#2b2f36';
-      ctx.lineWidth = Math.max(3, 0.035 * u);
-      ctx.lineCap = 'round';
+      // Garra (motor C): viga negra transversal y mordazas magenta que se abren y cierran
+      const jawY = 0.075 + physics.claw.jawOpen * 0.075;
+      const reach = 0.56 + (physics.claw.extension - 0.38) * 0.05;
+      beam(0.3, -0.15, 0.3, '#1b1d20', true);
       [-1, 1].forEach((side) => {
-        ctx.beginPath();
-        ctx.moveTo(0.2 * u, side * 0.14 * u);
-        ctx.lineTo(0.42 * u, side * jawY * u);
-        ctx.lineTo((reach + 0.1) * u, side * jawY * u);
-        ctx.lineTo((reach + 0.14) * u, side * (jawY - 0.05) * u);
-        ctx.stroke();
+        ctx.save();
+        ctx.translate(0.32 * u, side * 0.11 * u);
+        const dx = reach - 0.32;
+        const dy = side * (jawY - 0.11);
+        ctx.rotate(Math.atan2(dy, dx));
+        const len = Math.hypot(dx, dy);
+        ctx.fillStyle = '#c8237a';
+        rr(-0.02, -0.02, len + 0.04, 0.04, 0.02);
+        ctx.fill();
+        if (detail) for (let k = 0; k <= Math.floor(len / 0.04); k += 1) dot(k * 0.04, 0, 0.01, 'rgba(40,6,24,0.7)');
+        ctx.restore();
+        // punta de la mordaza, hacia adentro
+        ctx.fillStyle = '#c8237a';
+        rr(reach - 0.02, side > 0 ? jawY - 0.06 : -jawY + 0.02, 0.04, 0.04, 0.02);
+        ctx.fill();
       });
-      ctx.fillStyle = '#f4f4f2';
-      rr(0.14, -0.13, 0.12, 0.26, 0.03);
+      // Motor mediano C
+      ctx.fillStyle = gloss(0.14, -0.08, 0.13, 0.16, '#e9e9e4', '#ffffff');
+      rr(0.14, -0.08, 0.13, 0.16, 0.03);
       ctx.fill();
-      ctx.strokeStyle = '#9aa0a8';
+      ctx.strokeStyle = 'rgba(80,86,96,0.55)';
       ctx.lineWidth = 1;
       ctx.stroke();
 
-      // Hub SPIKE Prime: cuerpo blanco con marco amarillo, matriz 5x5 y botón central
-      ctx.fillStyle = '#ffd500';
-      rr(-0.27, -0.16, 0.42, 0.32, 0.05);
+      // Hub SPIKE Prime: carcasa amarilla, cara blanca, matriz 5×5 y botón con anillo de luz
+      ctx.fillStyle = gloss(-0.28, -0.15, 0.44, 0.3, '#f8c800', '#ffe066');
+      rr(-0.28, -0.15, 0.44, 0.3, 0.05);
       ctx.fill();
-      ctx.fillStyle = '#fbfbfa';
-      rr(-0.25, -0.14, 0.38, 0.28, 0.04);
-      ctx.fill();
-      ctx.strokeStyle = err ? PALETTE.danger : '#c9c3a8';
-      ctx.lineWidth = err ? 2.5 : 1;
+      ctx.strokeStyle = err ? '#ef4444' : 'rgba(120,90,0,0.6)';
+      ctx.lineWidth = err ? 3 : 1;
       ctx.stroke();
+      if (detail) {
+        for (let k = 0; k < 9; k += 1) {
+          dot(-0.25 + k * 0.045, -0.137, 0.009, 'rgba(60,45,0,0.55)');
+          dot(-0.25 + k * 0.045, 0.137, 0.009, 'rgba(60,45,0,0.55)');
+        }
+      }
+      ctx.fillStyle = gloss(-0.25, -0.115, 0.38, 0.23, '#f1f1ec', '#ffffff');
+      rr(-0.25, -0.115, 0.38, 0.23, 0.035);
+      ctx.fill();
+      ctx.fillStyle = '#26282c';
+      rr(-0.07, -0.088, 0.175, 0.175, 0.012);
+      ctx.fill();
       const lit = new Set([2, 6, 8, 10, 12, 14, 17, 22]); // flecha hacia adelante
       for (let i = 0; i < 5; i += 1) {
         for (let j = 0; j < 5; j += 1) {
-          const idx = j * 5 + (4 - i);
-          ctx.fillStyle = lit.has(idx) ? '#ffe680' : '#d8d6cc';
-          const px = (-0.02 + i * 0.03) * u;
-          const py = (-0.06 + j * 0.03) * u;
-          ctx.fillRect(px - 0.009 * u, py - 0.009 * u, 0.018 * u, 0.018 * u);
+          const on = lit.has(j * 5 + (4 - i));
+          const px = (-0.0175 + i * 0.033) * u;
+          const py = (-0.066 + j * 0.033) * u;
+          ctx.fillStyle = on ? '#ffffff' : '#45464a';
+          if (on) { ctx.shadowColor = 'rgba(255,255,255,0.9)'; ctx.shadowBlur = u * 0.03; }
+          ctx.fillRect(px - 0.011 * u, py - 0.011 * u, 0.022 * u, 0.022 * u);
+          ctx.shadowBlur = 0;
         }
       }
-      ctx.fillStyle = '#c7c9cc';
+      ctx.strokeStyle = err ? '#ef4444' : '#22c55e';
+      ctx.lineWidth = Math.max(1.5, u * 0.012);
       ctx.beginPath();
-      ctx.arc(-0.15 * u, 0, 0.035 * u, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(-0.17 * u, 0, 0.036 * u, 0, Math.PI * 2);
+      ctx.stroke();
+      dot(-0.17, 0, 0.024, '#e4e4e4');
 
-      // Puertos del hub: A C E a la izquierda, B D F a la derecha
-      const ports = [['A', -1, -0.18], ['C', -1, -0.06], ['E', -1, 0.06], ['B', 1, -0.18], ['D', 1, -0.06], ['F', 1, 0.06]];
+      // Puertos: A C E a la izquierda, B D F a la derecha
+      const ports = [['A', -1, -0.19], ['C', -1, -0.06], ['E', -1, 0.07], ['B', 1, -0.19], ['D', 1, -0.06], ['F', 1, 0.07]];
       ports.forEach(([name, side, px]) => {
-        ctx.fillStyle = '#2b2f36';
-        ctx.fillRect((px - 0.025) * u, side > 0 ? 0.125 * u : -0.145 * u, 0.05 * u, 0.02 * u);
-        if (u >= 64) {
-          ctx.fillStyle = '#6b6550';
-          ctx.font = `700 ${Math.round(u * 0.055)}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = '#26282c';
+        rr(px - 0.03, side > 0 ? 0.135 : -0.157, 0.06, 0.022, 0.006);
+        ctx.fill();
+        if (u >= 90) {
+          ctx.fillStyle = '#5c4a00';
+          ctx.font = `800 ${Math.round(u * 0.04)}px "JetBrains Mono", monospace`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(name, px * u, side * 0.1 * u);
         }
       });
 
-      // Sensor ultrasónico (D): dos "ojos"
-      ctx.fillStyle = '#2b2f36';
-      rr(0.3, -0.11, 0.08, 0.22, 0.03);
+      // Sensor de color (E): mira al piso; el halo toma el color detectado
+      const seen = C5.marks[physics.sensors.color] || '#f4f2ea';
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      dot(0.3, 0, 0.065, seen);
+      ctx.restore();
+      ctx.fillStyle = '#f1f1ec';
+      rr(0.26, -0.045, 0.08, 0.09, 0.02);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(80,86,96,0.6)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      dot(0.3, 0, 0.024, '#1b1d20');
+      dot(0.3, 0, 0.014, seen);
+
+      // Sensor ultrasónico (D): cuerpo blanco, frente negro y dos ojos que se encienden con eco
+      const echo = physics.sensors.distMm >= 0;
+      ctx.fillStyle = '#f1f1ec';
+      rr(0.34, -0.15, 0.06, 0.3, 0.025);
+      ctx.fill();
+      ctx.fillStyle = '#1b1d20';
+      rr(0.385, -0.14, 0.03, 0.28, 0.012);
       ctx.fill();
       [-1, 1].forEach((side) => {
-        ctx.fillStyle = physics.sensors.distMm >= 0 ? '#38bdf8' : '#e5e7eb';
+        dot(0.4, side * 0.075, 0.042, '#101418');
+        ctx.strokeStyle = echo ? '#7dd3fc' : '#6b7280';
+        ctx.lineWidth = Math.max(1, u * 0.01);
+        if (echo) { ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = u * 0.05; }
         ctx.beginPath();
-        ctx.arc(0.345 * u, side * 0.062 * u, 0.034 * u, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#111827';
-        ctx.beginPath();
-        ctx.arc(0.345 * u, side * 0.062 * u, 0.016 * u, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.arc(0.4 * u, side * 0.075 * u, 0.031 * u, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
       });
 
-      // Sensor de fuerza (F): émbolo frontal, rojo cuando está presionado
+      // Sensor de fuerza (F): botón negro con anillo rojo cuando está presionado
       const pressed = physics.sensors.forceDn > 0;
-      ctx.fillStyle = '#3f444c';
-      rr(0.37, -0.025, 0.035, 0.05, 0.008);
-      ctx.fill();
-      ctx.fillStyle = pressed ? '#ef4444' : '#9ca3af';
-      rr(0.4, -0.022, 0.02, 0.044, 0.006);
-      ctx.fill();
+      dot(0.44, 0, 0.028, pressed ? '#ef4444' : '#f1f1ec');
+      dot(0.445, 0, 0.017, '#1b1d20');
+      if (pressed) {
+        ctx.strokeStyle = 'rgba(239,68,68,0.6)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0.44 * u, 0, 0.05 * u, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
-      // Sensor de color (E): mira al piso, el anillo toma el color detectado
-      ctx.fillStyle = '#2b2f36';
-      ctx.beginPath();
-      ctx.arc(0.3 * u, 0, 0.032 * u, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = C5.marks[physics.sensors.color] || '#f4f2ea';
-      ctx.beginPath();
-      ctx.arc(0.3 * u, 0, 0.02 * u, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Etiquetas de sensores
-      if (u >= 56) {
-        ctx.font = `800 ${Math.round(u * 0.06)}px "JetBrains Mono", monospace`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#0369a1';
-        ctx.fillText('D', 0.34 * u, -0.155 * u);
-        ctx.fillStyle = '#b91c1c';
-        ctx.fillText('F', 0.47 * u, 0);
-        ctx.fillStyle = '#374151';
-        ctx.fillText('E', 0.255 * u, 0.0);
-        ctx.fillText('C', 0.2 * u, 0.175 * u);
+      // Insignias de los sensores
+      if (u >= 72) {
+        const badge = (t, x, y, bg) => {
+          dot(x, y, 0.03, bg);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `800 ${Math.round(u * 0.038)}px "JetBrains Mono", monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(t, x * u, y * u + 0.5);
+        };
+        badge('D', 0.37, -0.19, '#0e7490');
+        badge('E', 0.3, 0.085, '#a16207');
+        badge('F', 0.5, -0.045, '#b91c1c');
+        badge('C', 0.205, 0.115, '#374151');
       }
       ctx.restore();
     }

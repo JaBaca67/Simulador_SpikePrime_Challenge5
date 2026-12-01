@@ -45,7 +45,23 @@
       code: ex.code || null,
       expected: ex.expected || null,
       dirty: false,
-      user: false
+      user: false,
+      map: 'cohete'
+    });
+  });
+  // Soluciones de referencia de los retos espaciales (al abrirlas se carga su mapa)
+  [['luna', 'Luna · Mar de la Tranquilidad'], ['marte', 'Marte · Cráter Jezero'], ['europa', 'Europa · Llanura de hielo']].forEach(([map, title]) => {
+    files.set(`reto_${map}`, {
+      id: `reto_${map}`,
+      name: `solucion_${map}.py`,
+      group: 'RETOS ESPACIALES',
+      label: `Solución del reto ${title}`,
+      source: `ejemplos/retos/${map}.py`,
+      code: null,
+      expected: `Solución de referencia del reto ${title}: cumple todas las metas del reto.`,
+      dirty: false,
+      user: false,
+      map
     });
   });
 
@@ -66,7 +82,11 @@
     view: 'explorer',
     expectedText: null,
     builder: null,
-    builderStep: 0
+    builderStep: 0,
+    mapId: 'cohete',
+    mapEdited: false,
+    selected: null,
+    retoResults: {}
   };
   S.simState = Core.createInitialState(S.scenario);
 
@@ -160,7 +180,7 @@
   // ---------------------------------------------------------------- explorador y pestañas
   const collapsedGroups = new Set();
   function renderTree() {
-    const groups = ['MISIONES', 'PRUEBAS DEL ENUNCIADO', 'MI CÓDIGO'];
+    const groups = ['MISIONES', 'PRUEBAS DEL ENUNCIADO', 'RETOS ESPACIALES', 'MI CÓDIGO'];
     const html = groups.map((g) => {
       const items = [...files.values()].filter((f) => f.group === g);
       if (!items.length && g !== 'MI CÓDIGO') return '';
@@ -207,6 +227,10 @@
       return;
     }
     if (!S.openTabs.includes(id)) S.openTabs.push(id);
+    if (f.map && f.map !== S.mapId && !S.isRunning && S.scenario) {
+      selectMap(f.map, true);
+      termWrite(`Mapa cambiado a ${S.scenario.mapTitle} para ${f.name}.`, 't-dim');
+    }
     S.activeTab = id;
     S.lastFileTab = id;
     S.expectedText = f.expected;
@@ -282,7 +306,7 @@
       ...sc.components.map((c) => [`${c.label[0].toUpperCase()}${c.label.slice(1)}`, toMm(c.row, c.col)]),
       ['Tolerancia de ensamblaje', '60 mm']
     ].map(([k, v]) => `<li><span>${escapeHtml(k)}</span><span>${v}${v.includes(',') ? ' mm' : ''}</span></li>`).join('');
-    $('sb-scenario').textContent = `Cohete C#5 · ${sc.obstacles.length} obstáculo${sc.obstacles.length === 1 ? '' : 's'}`;
+    if (typeof renderMaps === 'function' && $('map-list')) renderMaps();
   }
 
   function renderReference() {
@@ -321,6 +345,14 @@
       if (!S.builder) {
         renderBuildSteps(mod.BUILD_STEPS);
         S.builder = new mod.RobotBuilder($('builder-canvas'), {
+          // Lectura en vivo del simulador para los puntos interactivos del robot terminado
+          getLive: (kind) => {
+            const s = physics.sensors;
+            if (kind === 'dist') return s.distMm >= 0 ? `${s.distMm} mm` : '-1 (sin eco)';
+            if (kind === 'color') return COLOR_LABELS[s.color] || String(s.color);
+            if (kind === 'force') return `${s.forceDn} dN · ${s.forceDn > 0 ? 'presionado' : 'libre'}`;
+            return null;
+          },
           onStep: (i, step) => {
             S.builderStep = i;
             $('builder-step').textContent = `Paso ${i + 1} de ${mod.BUILD_STEPS.length}${step.port ? ` · puerto ${step.port}` : ''}`;
@@ -330,6 +362,8 @@
             $('builder-code').textContent = step.code || '';
             $('builder-prev').disabled = i === 0;
             $('builder-next').disabled = i === mod.BUILD_STEPS.length - 1;
+            $('builder-explode').hidden = i !== mod.BUILD_STEPS.length - 1;
+            $('builder-card').classList.toggle('is-final', i === mod.BUILD_STEPS.length - 1);
             document.querySelectorAll('#build-steps li').forEach((li, k) => {
               li.classList.toggle('is-active', k === i);
               li.classList.toggle('is-done', k < i);
@@ -619,7 +653,7 @@
   // El intérprete registra cada línea ejecutada con su tiempo simulado, la función activa y las variables.
   // El reproductor avanza un reloj simulado: mueve el robot con ese reloj y resalta la línea que corresponde.
   // Las líneas que no consumen tiempo (asignaciones, if, print…) se sostienen un instante para poder leerlas.
-  const DWELL_MS = 340;
+  const DWELL_MS = 280;
   let followLines = true;
   try { followLines = localStorage.getItem('spike-c5-follow') !== '0'; } catch (e) { /* sin almacenamiento */ }
 
@@ -646,6 +680,13 @@
       if (entries[j].line === e.line && e.t - entries[j].t < 500) return true;
     }
     return false;
+  }
+
+  // Líneas de preparación (import, def, class) a nivel de módulo: no merecen pausa ni clic de Paso
+  function isSetupLine(P, e) {
+    if (e.stack !== 'módulo') return false;
+    const src = (P.lines[e.line - 1] || '').trim();
+    return /^(import|from|def|async\s+def|class|@)/.test(src) || /^[A-Z_][A-Z0-9_]*\s*=/.test(src);
   }
 
   function currentSpeed() {
@@ -721,6 +762,7 @@
     if (P.stopped) { finishPlayer(true); return; }
     const speed = currentSpeed();
     if (!P.stepMode && (speed >= 99 || reducedMotionQuery.matches)) {
+      physics.traceAllFrames();
       P.idx = P.entries.length - 1;
       P.playT = P.endT;
       P.done = true;
@@ -739,7 +781,7 @@
         if (next && next.t <= P.playT) {
           P.idx += 1;
           hops += 1;
-          const notable = !isRepeat(P.entries, P.idx);
+          const notable = !isRepeat(P.entries, P.idx) && !isSetupLine(P, P.entries[P.idx]);
           if (P.stepMode && P.idx > P.stepFrom && notable) { P.holding = true; break; }
           const after = P.entries[P.idx + 1];
           if (!P.stepMode && followLines && notable && (!after || after.t === next.t)) P.dwell = DWELL_MS / speed;
@@ -875,7 +917,7 @@
     const m = fs.metrics;
     S.runs.push({
       n: S.runs.length + 1,
-      program: S.programLabel || 'Editor',
+      program: `${S.programLabel || 'Editor'} · ${S.scenario.shortName || 'mapa'}${S.mapEdited ? '*' : ''}`,
       obstacles: obstaclesLabel(S.scenario),
       timeS: m ? m.simTimeS : null,
       ops: m ? m.operations : 0,
@@ -887,6 +929,16 @@
         : fs.missionStatus === 'error' ? `Error (línea ${fs.errorLine})` : 'Incompleta')
     });
     renderRunsTable();
+    if (m && !forcedOutcome && !S.comparing) {
+      const r = evaluateReto(m);
+      if (r) {
+        S.retoResults[S.mapId] = r;
+        renderReto();
+        renderMaps();
+        termWrite(`${r.ok ? '★' : '☆'} Reto ${S.scenario.shortName}: ${r.passed}/${r.total} metas · ` +
+          r.checks.map((c) => `${c.ok ? '✔' : '✗'} ${c.texto} (${c.value})`).join(' · '), r.ok ? 't-ok' : 't-warn');
+      }
+    }
   }
 
   function renderRunsTable() {
@@ -919,7 +971,12 @@
 
   async function compareMissions() {
     if (S.isRunning) return;
+    if (S.mapId !== 'cohete') {
+      selectMap('cohete', true);
+      termWrite('La comparación usa la mesa oficial del Challenge #5 (Tierra).', 't-dim');
+    }
     $('compare-btn').disabled = true;
+    S.comparing = true;
     const prev = S.programLabel;
     try {
       for (const id of ['mision_inicial', 'mision_optimizada']) {
@@ -934,6 +991,7 @@
     } catch (err) {
       setOutcome('is-error', 'No se pudo comparar', `No se pudieron leer los archivos de ejemplos/ (${err.message}).`);
     } finally {
+      S.comparing = false;
       S.programLabel = prev;
       $('compare-btn').disabled = false;
     }
@@ -943,6 +1001,10 @@
   const snapTo = (v) => Math.round(v / SNAP) * SNAP;
   const half = () => S.scenario.obstacleHalf ?? 0.46;
 
+  // El editor mueve cualquier elemento de la mesa: obstáculos, sección, punta, plataforma y salida.
+  // Cada elemento arrastra su marca de color. Se valida que nada quede encima de otra cosa.
+  const ITEM_LABEL = { seccion: 'sección', punta: 'punta', pad: 'plataforma', start: 'salida' };
+
   function obstacleIndexAt(pt) {
     const obs = S.scenario.obstacles;
     for (let i = obs.length - 1; i >= 0; i -= 1) {
@@ -951,29 +1013,113 @@
     return -1;
   }
 
-  function clampObstacle(row, col) {
+  // Elemento bajo el puntero (las piezas tienen prioridad, luego obstáculos, plataforma y salida)
+  function itemAt(pt) {
     const sc = S.scenario;
-    const r = Math.min(sc.rows + 0.5 - half(), Math.max(0.5 + half(), snapTo(row)));
-    const c = Math.min(sc.cols + 0.5 - half(), Math.max(0.5 + half(), snapTo(col)));
-    return [Math.round(r * 100) / 100, Math.round(c * 100) / 100];
+    const comp = (sc.components || []).find((c) => Math.hypot(pt[0] - c.row, pt[1] - c.col) <= 0.28);
+    if (comp) return { kind: 'comp', id: comp.id };
+    const idx = obstacleIndexAt(pt);
+    if (idx >= 0) return { kind: 'obs', idx };
+    if (sc.pad && Math.abs(pt[0] - sc.pad.row) <= 0.5 && Math.abs(pt[1] - sc.pad.col) <= 0.5) return { kind: 'pad', id: 'pad' };
+    if (Math.abs(pt[0] - sc.start[0]) <= 0.5 && Math.abs(pt[1] - sc.start[1]) <= 0.5) return { kind: 'start', id: 'start' };
+    return null;
+  }
+
+  function itemPos(it) {
+    const sc = S.scenario;
+    if (it.kind === 'obs') return sc.obstacles[it.idx];
+    if (it.kind === 'comp') { const c = sc.components.find((x) => x.id === it.id); return [c.row, c.col]; }
+    if (it.kind === 'pad') return [sc.pad.row, sc.pad.col];
+    return [sc.start[0], sc.start[1]];
+  }
+
+  function itemName(it) {
+    return it.kind === 'obs' ? `obstáculo ${it.idx + 1}` : ITEM_LABEL[it.id];
+  }
+
+  // Con artículo: "el obstáculo 2", "la sección"
+  function itemWithArticle(it) {
+    return `${it.kind === 'obs' ? 'el' : 'la'} ${itemName(it)}`;
+  }
+
+  const clampTo = (v, lo, hi) => Math.round(Math.min(hi, Math.max(lo, v)) * 100) / 100;
+
+  function clampItem(it, row, col) {
+    const sc = S.scenario;
+    if (it.kind === 'start') return [clampTo(Math.round(row), 1, sc.rows), clampTo(Math.round(col), 1, sc.cols)];
+    const m = it.kind === 'obs' ? half() : it.kind === 'pad' ? 0.5 : 0.2;
+    return [clampTo(snapTo(row), 0.5 + m, sc.rows + 0.5 - m), clampTo(snapTo(col), 0.5 + m, sc.cols + 0.5 - m)];
+  }
+
+  function clampObstacle(row, col) {
+    return clampItem({ kind: 'obs' }, row, col);
+  }
+
+  // Distancia mínima (en celdas) entre el bloque de un obstáculo y un punto
+  function obstacleGap(o, row, col) {
+    const dx = Math.max(Math.abs(o[1] - col) - half(), 0);
+    const dy = Math.max(Math.abs(o[0] - row) - half(), 0);
+    return Math.hypot(dx, dy);
   }
 
   function coversStart(row, col) {
-    const [sr, sx] = S.scenario.start;
-    const dx = Math.max(Math.abs(sx - col) - half(), 0);
-    const dy = Math.max(Math.abs(sr - row) - half(), 0);
-    return Math.hypot(dx, dy) < 0.45;
+    return obstacleGap([row, col], S.scenario.start[0], S.scenario.start[1]) < 0.45;
   }
 
-  function editorTooltip(idx) {
-    if (idx < 0) return null;
-    const [r, c] = S.scenario.obstacles[idx];
-    return { text: `obstáculo ${idx + 1}: ${toMm(r, c)} mm`, row: r, col: c };
+  // ¿La posición nueva choca con otro elemento? Devuelve el motivo o null.
+  function placementProblem(it, pos) {
+    const sc = S.scenario;
+    const obstacles = sc.obstacles.filter((_, i) => !(it.kind === 'obs' && i === it.idx));
+    const comps = (sc.components || []).filter((c) => !(it.kind === 'comp' && c.id === it.id));
+    if (it.kind === 'obs') {
+      if (obstacleGap(pos, sc.start[0], sc.start[1]) < 0.45) return 'tapa la zona de salida';
+      if (comps.some((c) => obstacleGap(pos, c.row, c.col) < 0.2)) return 'queda encima de una pieza del cohete';
+      if (sc.pad && obstacleGap(pos, sc.pad.row, sc.pad.col) < 0.35) return 'tapa la plataforma';
+      return null;
+    }
+    const clear = it.kind === 'start' ? 0.45 : it.kind === 'pad' ? 0.35 : 0.2;
+    if (obstacles.some((o) => obstacleGap(o, pos[0], pos[1]) < clear)) return 'queda encima de un obstáculo';
+    if (it.kind === 'comp' && comps.some((c) => Math.hypot(c.row - pos[0], c.col - pos[1]) < 0.5)) return 'queda encima de la otra pieza';
+    if (it.kind !== 'comp' && (sc.components || []).some((c) => Math.hypot(c.row - pos[0], c.col - pos[1]) < 0.45)) return 'queda encima de una pieza';
+    if (it.kind === 'start' && sc.pad && Math.abs(sc.pad.row - pos[0]) < 1 && Math.abs(sc.pad.col - pos[1]) < 1) return 'queda sobre la plataforma';
+    if (it.kind === 'pad' && Math.abs(sc.start[0] - pos[0]) < 1 && Math.abs(sc.start[1] - pos[1]) < 1) return 'queda sobre la salida';
+    return null;
+  }
+
+  // Aplica la posición al escenario, a su marca de color y a la vista en vivo
+  function applyItemPos(it, pos) {
+    const sc = S.scenario;
+    const mark = (sc.marks || []).find((m) => m.for === (it.kind === 'comp' ? it.id : it.id));
+    if (it.kind === 'obs') sc.obstacles[it.idx] = pos;
+    else if (it.kind === 'comp') {
+      const c = sc.components.find((x) => x.id === it.id);
+      c.row = pos[0];
+      c.col = pos[1];
+      if (it.id === 'seccion') sc.modulePos = [pos[0], pos[1]];
+      const pc = physics.comps.find((x) => x.id === it.id);
+      if (pc) { pc.x = pos[1]; pc.y = pos[0]; }
+    } else if (it.kind === 'pad') {
+      sc.pad = { row: pos[0], col: pos[1] };
+      sc.deliveryPos = [pos[0], pos[1]];
+    } else {
+      sc.start = [pos[0], pos[1]];
+      physics.rover.x = pos[1];
+      physics.rover.y = pos[0];
+      physics.trail = [[pos[1], pos[0]]];
+    }
+    if (mark && it.kind !== 'obs') { mark.row = pos[0]; mark.col = pos[1]; }
+  }
+
+  function editorTooltip(it) {
+    if (!it) return null;
+    const [r, c] = itemPos(it);
+    return { text: `${itemName(it)}: ${toMm(r, c)} mm`, row: r, col: c };
   }
 
   function commitObstacleEdit(msg) {
     resetSimulation(true);
-    if (msg) setOutcome('is-idle', 'Escenario editado', msg);
+    if (msg) setOutcome('is-idle', 'Mapa editado', msg);
+    markMapEdited();
   }
 
   function prepareEdit() {
@@ -982,17 +1128,20 @@
 
   function addObstacle(row, col) {
     const pos = clampObstacle(row, col);
-    if (coversStart(pos[0], pos[1])) {
-      setOutcome('is-incomplete', 'Posición no válida', 'No se puede colocar un obstáculo sobre la zona de salida del robot.');
+    const problem = placementProblem({ kind: 'obs', idx: -1 }, pos);
+    if (problem) {
+      setOutcome('is-incomplete', 'Posición no válida', `No se puede colocar ahí: el obstáculo ${problem}.`);
       return;
     }
     S.scenario.obstacles.push(pos);
+    S.selected = { kind: 'obs', idx: S.scenario.obstacles.length - 1 };
     commitObstacleEdit(`Obstáculo agregado en ${toMm(pos[0], pos[1])} mm. Total: ${S.scenario.obstacles.length}.`);
   }
 
   function removeObstacle(idx) {
     prepareEdit();
     S.scenario.obstacles.splice(idx, 1);
+    S.selected = null;
     commitObstacleEdit(`Obstáculo eliminado. Quedan ${S.scenario.obstacles.length}.`);
   }
 
@@ -1001,25 +1150,36 @@
     document.querySelectorAll('.obs-tool').forEach((b) => b.classList.toggle('is-active', b.dataset.obsTool === tool));
   }
 
+  function hoverRing(it) {
+    if (!it || it.kind === 'obs') return null;
+    const [r, c] = itemPos(it);
+    return { row: r, col: c, shape: it.kind === 'comp' ? 'circle' : 'square', size: it.kind === 'comp' ? 0.24 : 0.52 };
+  }
+
   const canvas = $('arena-canvas');
+  canvas.tabIndex = 0;
   canvas.addEventListener('pointerdown', (e) => {
     if (S.isRunning || e.button !== 0) return;
     const pt = renderer.getPointFromPointer(e.clientX, e.clientY, S.scenario);
     if (!pt) return;
+    canvas.focus({ preventScroll: true });
     prepareEdit();
-    const idx = obstacleIndexAt(pt);
+    const it = itemAt(pt);
     if (S.obsTool === 'eliminar') {
-      if (idx >= 0) removeObstacle(idx);
+      if (it && it.kind === 'obs') removeObstacle(it.idx);
+      else if (it) setOutcome('is-incomplete', 'Solo se eliminan obstáculos', `La ${itemName(it)} es parte del reto: puedes moverla, pero no eliminarla.`);
       return;
     }
-    if (idx >= 0) {
-      const [r, c] = S.scenario.obstacles[idx];
-      S.drag = { idx, dr: pt[0] - r, dc: pt[1] - c };
-      renderer.editor.dragIdx = idx;
+    if (it) {
+      const [r, c] = itemPos(it);
+      S.drag = { it, dr: pt[0] - r, dc: pt[1] - c, from: [r, c], moved: false };
+      S.selected = it;
+      renderer.editor.dragIdx = it.kind === 'obs' ? it.idx : -1;
       canvas.setPointerCapture(e.pointerId);
       canvas.classList.add('is-grabbing');
       return;
     }
+    S.selected = null;
     if (S.obsTool === 'agregar') addObstacle(pt[0], pt[1]);
   });
 
@@ -1027,42 +1187,50 @@
     const pt = renderer.getPointFromPointer(e.clientX, e.clientY, S.scenario);
     const ed = renderer.editor;
     if (S.drag && pt) {
-      const pos = clampObstacle(pt[0] - S.drag.dr, pt[1] - S.drag.dc);
-      if (!coversStart(pos[0], pos[1])) {
-        S.scenario.obstacles[S.drag.idx] = pos;
+      const { it } = S.drag;
+      const pos = clampItem(it, pt[0] - S.drag.dr, pt[1] - S.drag.dc);
+      const problem = placementProblem(it, pos);
+      if (!problem) {
+        applyItemPos(it, pos);
+        S.drag.moved = true;
         physics.refreshSensors();
         updateSensorPanel();
+        ed.blocked = null;
+      } else {
+        ed.blocked = problem;
       }
-      ed.tooltip = editorTooltip(S.drag.idx);
+      ed.tooltip = editorTooltip(it);
+      if (problem) ed.tooltip.text += ` · no: ${problem}`;
+      ed.hoverItem = hoverRing(it);
       return;
     }
     if (S.isRunning || !pt) {
-      ed.hoverIdx = -1;
-      ed.ghost = null;
-      ed.tooltip = null;
+      Object.assign(ed, { hoverIdx: -1, ghost: null, tooltip: null, hoverItem: null });
       return;
     }
-    const idx = obstacleIndexAt(pt);
-    ed.hoverIdx = idx;
-    ed.tooltip = editorTooltip(idx);
-    ed.ghost = S.obsTool === 'agregar' && idx < 0 ? clampObstacle(pt[0], pt[1]) : null;
-    canvas.classList.toggle('is-grab', idx >= 0 && S.obsTool !== 'eliminar');
-    canvas.classList.toggle('is-delete', idx >= 0 && S.obsTool === 'eliminar');
+    const it = itemAt(pt);
+    ed.hoverIdx = it && it.kind === 'obs' ? it.idx : -1;
+    ed.hoverItem = hoverRing(it);
+    ed.tooltip = editorTooltip(it);
+    ed.ghost = S.obsTool === 'agregar' && !it ? clampObstacle(pt[0], pt[1]) : null;
+    canvas.classList.toggle('is-grab', Boolean(it) && S.obsTool !== 'eliminar');
+    canvas.classList.toggle('is-delete', Boolean(it && it.kind === 'obs') && S.obsTool === 'eliminar');
   });
 
   function endDrag() {
     if (!S.drag) return;
-    const { idx } = S.drag;
+    const { it, moved } = S.drag;
     S.drag = null;
-    Object.assign(renderer.editor, { dragIdx: -1, hoverIdx: -1, tooltip: null, ghost: null });
+    Object.assign(renderer.editor, { dragIdx: -1, hoverIdx: -1, tooltip: null, ghost: null, hoverItem: null, blocked: null });
     canvas.classList.remove('is-grabbing');
-    const [r, c] = S.scenario.obstacles[idx];
-    commitObstacleEdit(`Obstáculo ${idx + 1} movido a ${toMm(r, c)} mm. Ejecuta de nuevo para comparar la lectura.`);
+    if (!moved) { renderScenarioView(); return; }
+    const [r, c] = itemPos(it);
+    commitObstacleEdit(`Se movió ${itemWithArticle(it)} a ${toMm(r, c)} mm. Ejecuta de nuevo para comparar.`);
   }
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
   canvas.addEventListener('pointerleave', () => {
-    if (!S.drag) Object.assign(renderer.editor, { hoverIdx: -1, ghost: null, tooltip: null });
+    if (!S.drag) Object.assign(renderer.editor, { hoverIdx: -1, ghost: null, tooltip: null, hoverItem: null });
   });
   canvas.addEventListener('contextmenu', (e) => {
     if (S.isRunning) return;
@@ -1071,6 +1239,31 @@
     e.preventDefault();
     const idx = obstacleIndexAt(pt);
     if (idx >= 0) removeObstacle(idx);
+  });
+
+  // Teclado: flechas mueven el elemento seleccionado 20 mm (la salida, una celda); Supr elimina un obstáculo
+  canvas.addEventListener('keydown', (e) => {
+    if (S.isRunning || !S.selected) return;
+    const it = S.selected;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && it.kind === 'obs') {
+      e.preventDefault();
+      removeObstacle(it.idx);
+      return;
+    }
+    const step = it.kind === 'start' ? 1 : SNAP;
+    const d = { ArrowUp: [-step, 0], ArrowDown: [step, 0], ArrowLeft: [0, -step], ArrowRight: [0, step] }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    prepareEdit();
+    const [r, c] = itemPos(it);
+    const pos = clampItem(it, r + d[0], c + d[1]);
+    const problem = placementProblem(it, pos);
+    if (problem) {
+      setOutcome('is-incomplete', 'Posición no válida', `No se puede mover ${itemWithArticle(it)} ahí: ${problem}.`);
+      return;
+    }
+    applyItemPos(it, pos);
+    commitObstacleEdit(`Se movió ${itemWithArticle(it)} a ${toMm(pos[0], pos[1])} mm (flechas: 20 mm por pulsación).`);
   });
 
   // ---------------------------------------------------------------- separadores redimensionables
@@ -1105,6 +1298,138 @@
     const h = Math.max(80, Math.min(rect.height - 200, rect.bottom - ev.clientY));
     root.style.setProperty('--panel-h', `${h}px`);
   });
+
+  // ---------------------------------------------------------------- mapas y retos espaciales
+  const MAP_IDS = ['cohete', 'luna', 'marte', 'europa'];
+  const MAPS_KEY = 'spike-c5-mapas-v1';
+  let customMaps = [];
+  try { customMaps = JSON.parse(localStorage.getItem(MAPS_KEY) || '[]'); } catch (e) { customMaps = []; }
+
+  function mapDef(id) {
+    return SCENARIOS[id] && MAP_IDS.includes(id) ? SCENARIOS[id] : customMaps.find((m) => m.id === id) || SCENARIOS.cohete;
+  }
+
+  function allMaps() {
+    return [...MAP_IDS.map((id) => SCENARIOS[id]), ...customMaps];
+  }
+
+  function persistCustomMaps() {
+    try { localStorage.setItem(MAPS_KEY, JSON.stringify(customMaps)); } catch (e) { /* sin almacenamiento */ }
+  }
+
+  function selectMap(id, quiet = false) {
+    if (S.isRunning) return;
+    const def = mapDef(id);
+    S.mapId = def.id;
+    S.mapEdited = false;
+    S.selected = null;
+    S.scenario = Core.cloneScenario(def);
+    renderer.setBoardShape(S.scenario.rows, S.scenario.cols);
+    resetSimulation(true);
+    renderMaps();
+    renderReto();
+    requestAnimationFrame(() => renderer.resize());
+    if (!quiet) {
+      setOutcome('is-idle', def.mapTitle || def.name, def.reto ? def.reto.historia : def.description);
+      termWrite(`Mapa: ${def.mapTitle || def.name}`, 't-dim');
+    }
+  }
+
+  function markMapEdited() {
+    if (!S.mapEdited) {
+      S.mapEdited = true;
+      renderMaps();
+    }
+  }
+
+  function stars(n) {
+    return `<span class="star-on">${'★'.repeat(n)}</span><span class="star-off">${'★'.repeat(Math.max(0, 3 - n))}</span>`;
+  }
+
+  function renderMaps() {
+    const cur = S.mapId;
+    $('map-select').innerHTML = allMaps().map((m) => `<option value="${m.id}"${m.id === cur ? ' selected' : ''}>${escapeHtml(m.mapTitle || m.name)}${m.id === cur && S.mapEdited ? ' (editado)' : ''}</option>`).join('');
+    $('map-orb').className = `planet-orb planet-${mapDef(cur).planet || 'tierra'}`;
+    $('map-list').innerHTML = allMaps().map((m) => {
+      const lvl = m.reto ? m.reto.nivel : 1;
+      const res = S.retoResults[m.id];
+      const badge = res ? `<span class="map-badge${res.ok ? ' is-ok' : ''}">${res.ok ? '✔ superado' : `${res.passed}/${res.total} metas`}</span>` : '';
+      const custom = customMaps.includes(m);
+      return `<div class="map-card${m.id === cur ? ' is-active' : ''}" data-map="${m.id}" role="button" tabindex="0">
+        <span class="planet-orb planet-${m.planet || 'tierra'}" aria-hidden="true"></span>
+        <span class="map-info"><strong>${escapeHtml((m.mapTitle || m.name).split(' · ')[0])}</strong><small>${escapeHtml((m.mapTitle || m.name).split(' · ').slice(1).join(' · '))}</small>
+        <span class="map-meta"><span class="map-stars" title="Dificultad">${stars(lvl)}</span>${m.id === 'cohete' ? '<span class="map-official">oficial C#5</span>' : ''}${custom ? '<span class="map-official">mío</span>' : ''}${badge}</span></span>
+        ${custom ? `<button type="button" class="icon-btn map-del" data-del-map="${m.id}" title="Borrar este mapa" aria-label="Borrar mapa">×</button>` : ''}
+      </div>`;
+    }).join('');
+    const sc = S.scenario;
+    $('sb-scenario').textContent = `${sc.shortName || 'Mapa'}${S.mapEdited ? ' (editado)' : ''} · ${sc.obstacles.length} obstáculo${sc.obstacles.length === 1 ? '' : 's'}`;
+  }
+
+  // Evalúa las metas del reto con las métricas de una ejecución
+  function evaluateReto(metrics) {
+    const reto = S.scenario.reto;
+    if (!reto || !metrics) return null;
+    const checks = reto.metas.map((g) => {
+      let ok = false;
+      let value = '';
+      if (g.tipo === 'ops') { ok = metrics.operations >= g.valor; value = `${metrics.operations}/2`; }
+      if (g.tipo === 'contactos') { ok = metrics.operations >= 1 && metrics.contacts !== null && metrics.contacts <= g.valor; value = `${metrics.contacts ?? '—'}`; }
+      if (g.tipo === 'tiempo') { ok = metrics.operations >= 2 && metrics.simTimeS <= g.valor; value = `${metrics.simTimeS} s`; }
+      if (g.tipo === 'desvio') { ok = metrics.operations >= 2 && metrics.alignMmTotal !== null && metrics.alignMmTotal <= g.valor; value = `${metrics.alignMmTotal ?? '—'} mm`; }
+      return { ...g, ok, value };
+    });
+    const passed = checks.filter((c) => c.ok).length;
+    return { checks, passed, total: checks.length, ok: passed === checks.length, edited: S.mapEdited };
+  }
+
+  function renderReto() {
+    const sc = S.scenario;
+    const reto = sc.reto;
+    const res = S.retoResults[S.mapId];
+    if (!reto) { $('reto-card').hidden = true; return; }
+    $('reto-card').hidden = false;
+    $('reto-title').textContent = `Reto · ${sc.mapTitle || sc.name}`;
+    $('reto-level').innerHTML = stars(reto.nivel);
+    $('reto-story').textContent = reto.historia;
+    $('reto-goals').innerHTML = reto.metas.map((g, i) => {
+      const c = res && res.checks[i];
+      const st = c ? (c.ok ? 'is-ok' : 'is-fail') : '';
+      return `<li class="${st}"><span class="goal-ico">${c ? (c.ok ? '✔' : '✗') : '○'}</span>${escapeHtml(g.texto)}${c ? `<span class="goal-val">${escapeHtml(c.value)}</span>` : ''}</li>`;
+    }).join('');
+    $('reto-foot').textContent = res
+      ? (res.ok ? `¡Reto superado!${res.edited ? ' (con el mapa editado)' : ''}` : `${res.passed} de ${res.total} metas cumplidas en la última ejecución.`)
+      : 'Ejecuta un programa en este mapa para evaluar las metas.';
+    $('reto-foot').className = `reto-foot${res && res.ok ? ' is-ok' : ''}`;
+  }
+
+  function saveCustomMap() {
+    if (S.isRunning) return;
+    let n = 1;
+    while (customMaps.some((m) => m.id === `mio_${n}`)) n += 1;
+    const base = mapDef(S.mapId);
+    const copy = JSON.parse(JSON.stringify(S.scenario));
+    Object.assign(copy, {
+      id: `mio_${n}`,
+      name: `Mi mapa ${n}`,
+      shortName: `Mi mapa ${n}`,
+      mapTitle: `Mi mapa ${n} · ${base.shortName || base.name}`,
+      description: `Mapa propio basado en ${base.mapTitle || base.name}.`
+    });
+    if (copy.reto) copy.reto = { ...copy.reto, historia: `Mapa propio basado en ${base.mapTitle || base.name}. ${copy.reto.historia}` };
+    customMaps.push(copy);
+    persistCustomMaps();
+    selectMap(copy.id, true);
+    setOutcome('is-success', 'Mapa guardado', `Se guardó "${copy.mapTitle}" en este navegador. Aparece en la lista de mapas.`);
+  }
+
+  function deleteCustomMap(id) {
+    customMaps = customMaps.filter((m) => m.id !== id);
+    persistCustomMaps();
+    delete S.retoResults[id];
+    if (S.mapId === id) selectMap('cohete');
+    else renderMaps();
+  }
 
   // ---------------------------------------------------------------- pantalla completa (simulador + código)
   function relayout() {
@@ -1155,6 +1480,18 @@
   new ResizeObserver(updateTabsScroll).observe($('editor-tabs'));
 
   // ---------------------------------------------------------------- eventos
+  $('map-select').addEventListener('change', (e) => selectMap(e.target.value));
+  $('map-list').addEventListener('click', (e) => {
+    const del = e.target.closest('[data-del-map]');
+    if (del) { e.stopPropagation(); if (!S.isRunning) deleteCustomMap(del.dataset.delMap); return; }
+    const card = e.target.closest('[data-map]');
+    if (card && !S.isRunning) selectMap(card.dataset.map);
+  });
+  $('map-list').addEventListener('keydown', (e) => {
+    const card = e.target.closest('[data-map]');
+    if (card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectMap(card.dataset.map); }
+  });
+  $('map-save-btn').addEventListener('click', saveCustomMap);
   $('focus-btn').addEventListener('click', () => setFocusMode(!document.body.classList.contains('is-focus')));
   $('follow-btn').addEventListener('click', () => setFollowLines(!followLines));
   setFollowLines(followLines);
@@ -1228,14 +1565,14 @@
     for (const col of [5, 6, 4, 5.5, 2.5, 7.5]) {
       for (const row of [3, 2, 4, 1, 5]) {
         const busy = S.scenario.obstacles.some(([r, c]) => Math.abs(r - row) < 0.8 && Math.abs(c - col) < 0.8);
-        if (!busy && !coversStart(row, col)) { prepareEdit(); addObstacle(row, col); return; }
+        if (!busy && !placementProblem({ kind: 'obs', idx: -1 }, clampObstacle(row, col))) { prepareEdit(); addObstacle(row, col); return; }
       }
     }
   });
   $('obs-restore-btn').addEventListener('click', () => {
     if (S.isRunning) return;
-    S.scenario = Core.cloneScenario(SCENARIOS.cohete);
-    commitObstacleEdit('Se restauraron los obstáculos originales del escenario.');
+    selectMap(S.mapId, true);
+    setOutcome('is-idle', 'Mapa original', 'Se restauró la distribución original del mapa.');
   });
 
   $('ref-search').addEventListener('input', renderReference);
@@ -1258,6 +1595,11 @@
   });
   $('builder-prev').addEventListener('click', () => S.builder && S.builder.prev());
   $('builder-next').addEventListener('click', () => S.builder && S.builder.next());
+  $('builder-explode').addEventListener('click', () => {
+    if (!S.builder) return;
+    const on = S.builder.toggleExplode();
+    $('builder-explode').textContent = on ? 'Armar' : 'Vista explosionada';
+  });
   $('builder-rotate').addEventListener('click', () => {
     if (!S.builder) return;
     const on = S.builder.toggleRotate();
@@ -1287,7 +1629,7 @@
     renderTabs();
     renderRunsTable();
     renderProblems();
-    resetSimulation(true);
+    selectMap('cohete', true); // siempre inicia en la mesa oficial del Challenge #5
     pythonEngine.init();
     const kind = await editor.init();
     $('sb-editor').textContent = kind === 'monaco' ? 'Python 3 · SPIKE App 3' : 'Python 3 · editor simple (sin Monaco)';

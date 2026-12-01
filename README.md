@@ -19,7 +19,7 @@ cd Simulador_SpikePrime_Challenge5
 python -m http.server 8080
 ```
 
-Abre **http://localhost:8080**. El simulador abre `mision_inicial.py` en el editor y la mesa del escenario **Cohete C#5**.
+Abre **http://localhost:8080**. El simulador abre `mision_inicial.py` en el editor y la mesa oficial del Challenge #5 (**Tierra · Plataforma de lanzamiento**).
 
 > Usa el servidor local. Las misiones se leen desde `ejemplos/*.py`, y el navegador no permite esa lectura si abres `index.html` con doble clic.
 
@@ -41,6 +41,7 @@ La interfaz imita a **Visual Studio Code**: barra de actividad a la izquierda, e
      - `prueba_3_distancia.py`: obstáculo ultrasónico.
      - `prueba_4_no_admitida.py`: instrucción no compatible.
      - `prueba_5_ciclo.py`: ciclo infinito.
+   - **RETOS ESPACIALES:** `solucion_luna.py`, `solucion_marte.py` y `solucion_europa.py` (en `ejemplos/retos/`). Al abrir una, el simulador carga su mapa.
    - **MI CÓDIGO:** con el botón **+** se crean archivos propios con la estructura SPIKE ya escrita.
 
    Los cambios se guardan en el navegador.
@@ -49,19 +50,32 @@ La interfaz imita a **Visual Studio Code**: barra de actividad a la izquierda, e
    - **Ayudas:** al pasar el mouse sobre una función se muestra su documentación; al abrir paréntesis, la firma con el parámetro actual.
    - **Pestaña PROBLEMAS (antes de ejecutar):** avisa de llamadas que no existen (por ejemplo `motor_pair.volar`) y de movimientos sin `await`.
    - Sin ligaduras tipográficas: `!=` se ve como `!=`, no como `≠`.
-3. **Escenario (ícono de mapa) y mesa del simulador.** La mesa mide 1600 × 1000 mm, con la regla en milímetros. Contiene:
+3. **Mapas y retos espaciales (ícono de mapa).** El selector de la cabecera del simulador y la vista lateral muestran cuatro mapas con las mismas reglas del Challenge #5:
+
+   | Mapa | Dificultad | Mesa | Metas del reto |
+   |---|---|---|---|
+   | **Tierra · Plataforma de lanzamiento** (oficial del Challenge #5) | ★ | 1600 × 1000 mm | 2 operaciones, sin contactos, ≤ 25 s |
+   | **Luna · Mar de la Tranquilidad** | ★ | 1600 × 1000 mm | 2 operaciones, sin contactos, ≤ 20 s |
+   | **Marte · Cráter Jezero** | ★★ | 1800 × 1200 mm | 2 operaciones, sin contactos, desvío ≤ 60 mm |
+   | **Europa · Llanura de hielo** | ★★★ | 2000 × 1200 mm | 2 operaciones, sin contactos, desvío ≤ 30 mm, ≤ 30 s |
+
+   Todos tienen:
    - zona de salida azul;
    - sección sobre la marca amarilla;
    - punta sobre la marca roja;
    - plataforma verde;
-   - obstáculos de 160 mm.
+   - obstáculos sólidos de 160 mm.
 
-   Herramientas para los obstáculos (en la cabecera del simulador o en la vista Escenario):
-   - **Mover:** arrastrar; se ajusta cada 20 mm y muestra la posición en mm.
+   Cambia el entorno: estrellas, textura del tapete y obstáculos con forma de roca o de bloque de hielo. El tapete sigue leyéndose blanco para el sensor de color. Al terminar una ejecución, la tarjeta del reto marca cada meta con ✔ o ✗ y la terminal muestra el resumen. Cada reto tiene una solución de referencia verificada en las pruebas automáticas.
+
+   **Editar el mapa** (herramientas en la cabecera del simulador o en la vista lateral):
+   - **Mover:** arrastra un obstáculo, la **sección**, la **punta**, la **plataforma** o la **salida**. Cada pieza arrastra su marca de color. Se ajusta cada 20 mm (la salida, por celdas) y muestra la posición en mm.
    - **Agregar:** clic en un lugar libre de la mesa.
    - **Eliminar:** clic sobre el obstáculo, o clic derecho en cualquier modo.
-
-   La vista Escenario también lista los obstáculos con sus coordenadas y tiene **Mapa original**. Mientras arrastras, las lecturas de los sensores se actualizan en vivo. No se permite tapar la zona de salida.
+   - **Teclado:** con un elemento seleccionado, las flechas lo mueven 20 mm y **Supr** elimina un obstáculo.
+   - Nada puede quedar encima de otra cosa: un obstáculo no puede tapar la salida, las piezas ni la plataforma, y si una posición no es válida se explica por qué.
+   - **Mapa original** restaura la distribución; **Guardar como mapa propio** guarda la mesa editada en este navegador (aparece como «Mi mapa N» y se puede borrar).
+   - Mientras arrastras, las lecturas de los sensores se actualizan en vivo. **Reiniciar** conserva la configuración para repetir la prueba.
 4. **Robot (ícono de robot).** Abre `armado_robot.3d`, un **visor 3D del robot pieza a pieza** en 9 pasos:
    1. Chasis.
    2. Motores A/B.
@@ -73,7 +87,15 @@ La interfaz imita a **Visual Studio Code**: barra de actividad a la izquierda, e
    8. Fuerza F.
    9. Robot completo.
 
-   Cada pieza nueva cae a su lugar resaltada, con su cable al puerto, una explicación y un ejemplo de código. Se gira con el mouse. Es un modelo propio y simplificado con las mismas medidas que usa el simulador; para armar el robot real se enlazan las instrucciones oficiales de LEGO Education.
+   Las piezas imitan el sistema LEGO Technic: vigas con agujeros cada 8 mm, pines, motores blancos con rotor en cruz, llantas de 6 rayos, hub amarillo con matriz 5×5 y anillo de luz, y garra de vigas magenta. Cada pieza nueva cae y encaja resaltada, con su cable al puerto, una explicación y un ejemplo de código.
+
+   Con el robot completo aparecen **8 puntos numerados**: hub, motores A y B, garra C, sensores D, E y F, y ruedas. Al hacer clic en un punto o en la pieza:
+   - se acerca la cámara;
+   - se ve qué hace la pieza, su puerto y sus llamadas Python;
+   - en los sensores, se ve **la lectura en vivo del simulador**;
+   - **▶ Probar** la anima: avanzar o girar las ruedas, cerrar y abrir la garra, emitir un pulso ultrasónico, leer colores, presionar el botón de fuerza o encender la matriz.
+
+   **Vista explosionada** separa las piezas para ver cómo se unen. Es un modelo propio y simplificado con las mismas medidas que usa el simulador; para armar el robot real se enlazan las instrucciones oficiales de LEGO Education.
 5. **Referencia (ícono de libro).** Lista buscable de toda la API admitida; un clic inserta la llamada en el editor.
 6. **Ejecutar / Detener / Paso / Reiniciar** (barra de título).
    - **Ejecutar** (`Ctrl+Enter`) corre el archivo abierto y reproduce el recorrido **siguiendo el código línea a línea**, sincronizado con el tiempo simulado:
@@ -204,9 +226,10 @@ js/robot-builder.js        Visor 3D de armado del robot (three.js)
 js/python-engine.js        Intérprete: Pyodide + módulos SPIKE simulados, sensores, tiempo y límites
 js/physics.js              Animación, estado visual y réplica JS de los sensores (lecturas en vivo)
 js/renderer.js             Vista 2D: mesa, robot SPIKE, sensores, piezas y editor de obstáculos
-js/scenarios.js            Escenario "cohete", programas de prueba y escenarios del Challenge #4
+js/scenarios.js            Mapas (Tierra oficial, Luna, Marte, Europa) con sus retos, programas de prueba y escenarios del Challenge #4
 js/simulator-core.js       Modelo de mapa y estado heredado del Challenge #4
 ejemplos/                  Misión inicial y optimizada
+ejemplos/retos/            Soluciones de referencia de los retos Luna, Marte y Europa
 tests/verify_simulator.mjs Pruebas automáticas (Challenge #4 y #5)
 Documentación/             Enunciados, contexto del Challenge #4 e informe
 ```

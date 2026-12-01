@@ -377,6 +377,27 @@ console.log('\n=== Challenge #5 · Sensores, escenario configurable, intérprete
     assert.equal(pr.lineTrace[pr.printEvents[pr.printEvents.length - 1][0]][1], 200, 'el último print ocurre a los 200 ms');
     console.log(`PASS Seguimiento línea a línea: ${tr.length} líneas con tiempo, pila y variables; print sincronizado`);
   }
+
+  // Retos espaciales: cada mapa tiene los elementos del escenario y una solución que cumple todas sus metas
+  {
+    const resumen = [];
+    for (const id of ['luna', 'marte', 'europa']) {
+      const sc = SCENARIOS[id];
+      assert.ok(sc.challenge5 && sc.pad && sc.components.length === 2, `${id}: escenario completo`);
+      for (const want of ['start', 'seccion', 'punta', 'pad']) assert.ok(sc.marks.some((m) => m.for === want), `${id}: marca ${want}`);
+      const r = runPythonLab(readFileSync(new URL(`../ejemplos/retos/${id}.py`, import.meta.url), 'utf8'), sc);
+      const m = r.finalState.metrics;
+      assert.equal(r.finalState.missionStatus, 'completada', `${id}: ${r.finalState.summaryDetail}`);
+      for (const g of sc.reto.metas) {
+        if (g.tipo === 'ops') assert.ok(m.operations >= g.valor, `${id}: ${g.texto}`);
+        if (g.tipo === 'contactos') assert.ok(m.contacts <= g.valor, `${id}: ${g.texto}`);
+        if (g.tipo === 'tiempo') assert.ok(m.simTimeS <= g.valor, `${id}: ${g.texto} (${m.simTimeS} s)`);
+        if (g.tipo === 'desvio') assert.ok(m.alignMmTotal <= g.valor, `${id}: ${g.texto} (${m.alignMmTotal} mm)`);
+      }
+      resumen.push(`${id} ${m.simTimeS} s/${m.alignMmTotal} mm`);
+    }
+    console.log(`PASS Retos espaciales resueltos con todas sus metas: ${resumen.join(' · ')}`);
+  }
 }
 
 console.log('\nTodas las verificaciones pasaron correctamente.');

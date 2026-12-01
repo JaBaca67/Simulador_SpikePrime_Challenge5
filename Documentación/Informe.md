@@ -15,6 +15,14 @@ Ampliamos el simulador del Challenge #4 hasta convertirlo en un simulador de LEG
 
 Al terminar muestra el tiempo simulado y las operaciones logradas, y registra cada ejecución para comparar versiones.
 
+Todas las pruebas y resultados de este informe usan la **mesa oficial** del Challenge #5 (mapa «Tierra · Plataforma de lanzamiento»).
+
+Como extensión agregamos:
+- tres **retos espaciales** con las mismas reglas: Luna, Marte y Europa. Cada uno tiene metas evaluadas automáticamente y una solución de referencia verificada;
+- un editor de mapa que también mueve las piezas, la plataforma y la salida;
+- un visor 3D del robot con piezas estilo LEGO Technic y puntos interactivos;
+- el seguimiento línea a línea del programa durante la ejecución.
+
 ## 2. Elementos reutilizados del Challenge #4
 
 El primer commit del repositorio (`51be69c`) es una copia exacta del simulador del Challenge #4 (commit `4c85764`). Todo cambio posterior es trabajo del Challenge #5.
@@ -110,6 +118,16 @@ La versión optimizada falla de forma más segura: no agota el tiempo y no acumu
 
 ## 6. Evidencias
 
+- **Retos espaciales (extensión):** con `ejemplos/retos/*.py` en su mapa, todos cumplen sus metas sin contactos:
+
+  | Reto | Tiempo | Desvío total |
+  |---|---|---|
+  | Luna | 13,3 s | 4 mm |
+  | Marte | 18,9 s | 20 mm |
+  | Europa | 20,4 s | 19 mm |
+
+  La prueba «Retos espaciales» de `tests/verify_simulator.mjs` lo comprueba.
+
 - **Código fuente y ejecución:** ver `README.md` (instrucciones y lista de llamadas admitidas).
 - **Programas de la misión:** `ejemplos/mision_inicial.py` y `ejemplos/mision_optimizada.py`.
 - **Pruebas automáticas:** `node tests/verify_simulator.mjs`.
@@ -121,3 +139,4 @@ La versión optimizada falla de forma más segura: no agota el tiempo y no acumu
   4. Abrir `prueba_4_no_admitida.py`: el aviso aparece en PROBLEMAS antes de ejecutar y, al ejecutar, el error con su línea.
   5. Pulsar **Pantalla completa** y ejecutar la misión inicial: el código se resalta línea a línea, con la línea de `main` que llamó a cada función, las variables y los `print` en su momento. Ejecutar luego la optimizada; usar Detener en una de ellas. Opcional: mostrar unos clics de **Paso**.
   6. Abrir el panel *PRUEBAS C#5*, pulsar *Comparar inicial vs optimizada* y exportar el CSV.
+  7. Opcional (extensión): elegir el reto Marte, ejecutar `solucion_marte.py` y mostrar las metas cumplidas; en el visor 3D, hacer clic en el sensor D y pulsar *Emitir pulso*.

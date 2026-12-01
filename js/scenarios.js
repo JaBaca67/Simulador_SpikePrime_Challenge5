@@ -69,7 +69,7 @@
     cohete: {
       id: 'cohete',
       name: 'Challenge #5 · Ensamblaje autónomo del cohete',
-      shortName: 'Cohete C#5',
+      shortName: 'Tierra',
       description: 'Lleva la sección a la plataforma verde y coloca la punta encima. Arrastra, agrega o elimina obstáculos antes de ejecutar.',
       challenge5: true,
       rows: 5,
@@ -91,13 +91,159 @@
       ],
       pad: { row: 3, col: 7 },
       marks: [
-        { row: 3, col: 1, w: 1, h: 1, color: 'blue', label: 'SALIDA' },
-        { row: 3, col: 3, w: 0.8, h: 0.8, color: 'yellow', label: 'SECCIÓN' },
-        { row: 5, col: 7, w: 0.8, h: 0.8, color: 'red', label: 'PUNTA' },
-        { row: 3, col: 7, w: 1, h: 1, color: 'green', label: 'PLATAFORMA' }
+        { row: 3, col: 1, w: 1, h: 1, color: 'blue', label: 'SALIDA', for: 'start' },
+        { row: 3, col: 3, w: 0.8, h: 0.8, color: 'yellow', label: 'SECCIÓN', for: 'seccion' },
+        { row: 5, col: 7, w: 0.8, h: 0.8, color: 'red', label: 'PUNTA', for: 'punta' },
+        { row: 3, col: 7, w: 1, h: 1, color: 'green', label: 'PLATAFORMA', for: 'pad' }
       ],
       locked: false,
-      obstacleEditor: true
+      obstacleEditor: true,
+      planet: 'tierra',
+      mapTitle: 'Tierra · Plataforma de lanzamiento',
+      theme: 'tierra',
+      reto: {
+        nivel: 1,
+        historia: 'Mesa oficial del Challenge #5. Integra la sección y coloca la punta usando los tres sensores.',
+        metas: [
+          { tipo: 'ops', valor: 2, texto: 'Completar las 2 operaciones' },
+          { tipo: 'contactos', valor: 0, texto: 'Sin contactos con obstáculos' },
+          { tipo: 'tiempo', valor: 25, texto: 'En 25 s o menos (versión optimizada)' }
+        ]
+      }
+    },
+
+    // ---------------------------------------------------------------- retos espaciales
+    // Mismas reglas del Challenge #5; cambia la distribución. Cada mapa tiene una solución
+    // verificada en ejemplos/retos/ y en las pruebas automáticas.
+    luna: {
+      id: 'luna',
+      name: 'Reto Luna · Mar de la Tranquilidad',
+      shortName: 'Luna',
+      mapTitle: 'Luna · Mar de la Tranquilidad',
+      planet: 'luna',
+      theme: 'luna',
+      description: 'Base lunar: cruza entre dos rocas, integra la sección y trae la punta desde el norte.',
+      challenge5: true,
+      rows: 5,
+      cols: 8,
+      start: [3, 1],
+      energy: 99,
+      unlimitedEnergy: true,
+      sonarSeesWalls: false,
+      floorColor: 'white',
+      obstacleHalf: 0.4,
+      modulePos: [3, 4],
+      deliveryPos: [3, 7],
+      obstacles: [[2, 5], [4, 5], [5, 2]],
+      components: [
+        { id: 'seccion', label: 'sección', row: 3, col: 4 },
+        { id: 'punta', label: 'punta', row: 1, col: 6 }
+      ],
+      pad: { row: 3, col: 7 },
+      marks: [
+        { row: 3, col: 1, w: 1, h: 1, color: 'blue', label: 'SALIDA', for: 'start' },
+        { row: 3, col: 4, w: 0.8, h: 0.8, color: 'yellow', label: 'SECCIÓN', for: 'seccion' },
+        { row: 1, col: 6, w: 0.8, h: 0.8, color: 'red', label: 'PUNTA', for: 'punta' },
+        { row: 3, col: 7, w: 1, h: 1, color: 'green', label: 'PLATAFORMA', for: 'pad' }
+      ],
+      locked: false,
+      obstacleEditor: true,
+      reto: {
+        nivel: 1,
+        historia: 'La sonda dejó la sección del cohete en el mar de la Tranquilidad. Pasa entre las dos rocas sin tocarlas y trae la punta desde el cráter norte.',
+        metas: [
+          { tipo: 'ops', valor: 2, texto: 'Completar las 2 operaciones' },
+          { tipo: 'contactos', valor: 0, texto: 'Sin tocar las rocas' },
+          { tipo: 'tiempo', valor: 20, texto: 'En 20 s o menos' }
+        ]
+      }
+    },
+    marte: {
+      id: 'marte',
+      name: 'Reto Marte · Cráter Jezero',
+      shortName: 'Marte',
+      mapTitle: 'Marte · Cráter Jezero',
+      planet: 'marte',
+      theme: 'marte',
+      description: 'Una roca bloquea el camino: usa el ultrasónico para decidir el desvío. La plataforma está al noreste.',
+      challenge5: true,
+      rows: 6,
+      cols: 9,
+      start: [5, 1],
+      energy: 99,
+      unlimitedEnergy: true,
+      sonarSeesWalls: false,
+      floorColor: 'white',
+      obstacleHalf: 0.4,
+      modulePos: [5, 3],
+      deliveryPos: [2, 8],
+      obstacles: [[5, 5], [4, 4], [2, 6], [4, 6], [6, 7]],
+      components: [
+        { id: 'seccion', label: 'sección', row: 5, col: 3 },
+        { id: 'punta', label: 'punta', row: 5, col: 8 }
+      ],
+      pad: { row: 2, col: 8 },
+      marks: [
+        { row: 5, col: 1, w: 1, h: 1, color: 'blue', label: 'SALIDA', for: 'start' },
+        { row: 5, col: 3, w: 0.8, h: 0.8, color: 'yellow', label: 'SECCIÓN', for: 'seccion' },
+        { row: 5, col: 8, w: 0.8, h: 0.8, color: 'red', label: 'PUNTA', for: 'punta' },
+        { row: 2, col: 8, w: 1, h: 1, color: 'green', label: 'PLATAFORMA', for: 'pad' }
+      ],
+      locked: false,
+      obstacleEditor: true,
+      reto: {
+        nivel: 2,
+        historia: 'En el cráter Jezero una roca tapa la ruta directa. El robot debe medir la distancia, desviarse por el norte y armar el cohete en la plataforma del noreste.',
+        metas: [
+          { tipo: 'ops', valor: 2, texto: 'Completar las 2 operaciones' },
+          { tipo: 'contactos', valor: 0, texto: 'Sin tocar las rocas' },
+          { tipo: 'desvio', valor: 60, texto: 'Desvío total de 60 mm o menos' }
+        ]
+      }
+    },
+    europa: {
+      id: 'europa',
+      name: 'Reto Europa · Llanura de hielo',
+      shortName: 'Europa',
+      mapTitle: 'Europa · Llanura de hielo',
+      planet: 'europa',
+      theme: 'europa',
+      description: 'Bloques de hielo forman un paso estrecho. Precisión: poco desvío y ningún contacto.',
+      challenge5: true,
+      rows: 6,
+      cols: 10,
+      start: [2, 1],
+      energy: 99,
+      unlimitedEnergy: true,
+      sonarSeesWalls: false,
+      floorColor: 'white',
+      obstacleHalf: 0.4,
+      modulePos: [2, 4],
+      deliveryPos: [5, 9],
+      obstacles: [[1, 6], [3, 6], [4, 6], [5, 3], [6, 4], [3, 9.9]],
+      components: [
+        { id: 'seccion', label: 'sección', row: 2, col: 4 },
+        { id: 'punta', label: 'punta', row: 6, col: 7 }
+      ],
+      pad: { row: 5, col: 9 },
+      marks: [
+        { row: 2, col: 1, w: 1, h: 1, color: 'blue', label: 'SALIDA', for: 'start' },
+        { row: 2, col: 4, w: 0.8, h: 0.8, color: 'yellow', label: 'SECCIÓN', for: 'seccion' },
+        { row: 6, col: 7, w: 0.8, h: 0.8, color: 'red', label: 'PUNTA', for: 'punta' },
+        { row: 5, col: 9, w: 1, h: 1, color: 'green', label: 'PLATAFORMA', for: 'pad' }
+      ],
+      locked: false,
+      obstacleEditor: true,
+      reto: {
+        nivel: 3,
+        historia: 'Sobre el hielo de Europa, luna de Júpiter, los bloques dejan un único paso. Atraviésalo, integra la sección en la plataforma del sureste y coloca la punta con precisión.',
+        metas: [
+          { tipo: 'ops', valor: 2, texto: 'Completar las 2 operaciones' },
+          { tipo: 'contactos', valor: 0, texto: 'Sin tocar el hielo' },
+          { tipo: 'desvio', valor: 30, texto: 'Desvío total de 30 mm o menos' },
+          { tipo: 'tiempo', valor: 30, texto: 'En 30 s o menos' }
+        ]
+      }
     },
     personalizado: {
       id: 'personalizado',

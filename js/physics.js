@@ -621,6 +621,11 @@
       return Boolean(this.timeline);
     }
 
+    // Recorre todos los cuadros (modo instantáneo) para que el rastro siga el camino real
+    traceAllFrames() {
+      (this.timeline || []).forEach((f) => this._applyFrame(f));
+    }
+
     applyTime(tMs) {
       const fr = this.timeline;
       if (!fr) return;

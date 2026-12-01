@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=vsc3">
+  <link rel="stylesheet" href="styles.css?v=vsc7">
   <script type="importmap">
     {
       "imports": {
@@ -19,14 +19,14 @@
       }
     }
   </script>
-  <script defer src="js/scenarios.js?v=vsc3"></script>
-  <script defer src="js/simulator-core.js?v=vsc3"></script>
-  <script defer src="js/python-engine.js?v=vsc3"></script>
-  <script defer src="js/physics.js?v=vsc3"></script>
-  <script defer src="js/renderer.js?v=vsc3"></script>
-  <script defer src="js/spike-api.js?v=vsc3"></script>
-  <script defer src="js/editor.js?v=vsc3"></script>
-  <script defer src="js/app.js?v=vsc3"></script>
+  <script defer src="js/scenarios.js?v=vsc7"></script>
+  <script defer src="js/simulator-core.js?v=vsc7"></script>
+  <script defer src="js/python-engine.js?v=vsc7"></script>
+  <script defer src="js/physics.js?v=vsc7"></script>
+  <script defer src="js/renderer.js?v=vsc7"></script>
+  <script defer src="js/spike-api.js?v=vsc7"></script>
+  <script defer src="js/editor.js?v=vsc7"></script>
+  <script defer src="js/app.js?v=vsc7"></script>
 </head>
 <body>
   <!-- ============ Barra de título ============ -->
@@ -111,9 +111,19 @@
       </section>
 
       <section class="side-view" id="view-scenario" aria-label="Escenario" hidden>
-        <header class="side-head"><span>ESCENARIO · COHETE C#5</span></header>
+        <header class="side-head"><span>MAPAS Y RETOS ESPACIALES</span></header>
         <div class="side-body">
-          <p class="side-text">Mesa de 1600 × 1000 mm. Edita los obstáculos antes de ejecutar; se conservan al reiniciar.</p>
+          <div id="map-list" class="map-list" aria-label="Mapas"></div>
+
+          <section class="reto-card" id="reto-card" aria-live="polite">
+            <header><strong id="reto-title">Reto</strong><span class="map-stars" id="reto-level"></span></header>
+            <p id="reto-story"></p>
+            <ul id="reto-goals" class="reto-goals"></ul>
+            <p id="reto-foot" class="reto-foot"></p>
+          </section>
+
+          <h3 class="side-sub">Editar el mapa</h3>
+          <p class="side-text">Arrastra obstáculos, la <b>sección</b>, la <b>punta</b>, la <b>plataforma</b> o la <b>salida</b>. Con un elemento seleccionado, las flechas lo mueven 20 mm y Supr elimina un obstáculo. Los cambios se conservan al reiniciar.</p>
           <div class="seg" role="group" aria-label="Herramienta de obstáculos">
             <button type="button" class="seg-btn obs-tool is-active" data-obs-tool="mover">Mover</button>
             <button type="button" class="seg-btn obs-tool" data-obs-tool="agregar">Agregar</button>
@@ -124,6 +134,7 @@
           <div class="side-actions">
             <button type="button" id="obs-add-btn" class="btn">+ Agregar</button>
             <button type="button" id="obs-restore-btn" class="btn btn-ghost">Mapa original</button>
+            <button type="button" id="map-save-btn" class="btn btn-ghost" title="Guarda la distribución actual como un mapa propio en este navegador">Guardar como mapa propio</button>
           </div>
           <h3 class="side-sub">Elementos de la mesa</h3>
           <ul id="scenario-items" class="kv-list"></ul>
@@ -191,6 +202,7 @@
           <div class="builder-controls">
             <button type="button" id="builder-prev" class="btn">◀ Anterior</button>
             <button type="button" id="builder-next" class="btn btn-primary">Siguiente ▶</button>
+            <button type="button" id="builder-explode" class="btn btn-ghost" hidden>Vista explosionada</button>
             <button type="button" id="builder-rotate" class="btn btn-ghost" aria-pressed="true">Girar: sí</button>
           </div>
         </div>
@@ -200,7 +212,10 @@
 
       <section class="sim-pane" aria-label="Simulador">
         <header class="pane-head">
-          <span>SIMULADOR · COHETE C#5</span>
+          <label class="map-picker" title="Elegir mapa / reto">
+            <span class="planet-orb planet-tierra" id="map-orb" aria-hidden="true"></span>
+            <select id="map-select" aria-label="Mapa del simulador"></select>
+          </label>
           <div class="pane-tools">
           <div class="seg seg-sm" role="group" aria-label="Herramienta de obstáculos">
             <button type="button" class="seg-btn obs-tool is-active" data-obs-tool="mover" title="Arrastra un obstáculo">Mover</button>

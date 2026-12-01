@@ -31,6 +31,7 @@ Notas de arquitectura del Challenge #5:
 - El escenario `cohete` (`challenge5: true`) activa obstáculos sólidos sin abortar, tiempo simulado, piezas y plataforma.
 - La geometría de sensores está duplicada en `python-engine.js` (constantes FORCE_TIP, DIST_OFFSET...) y en `physics.js` (`SENSOR_GEOMETRY`) para las lecturas en vivo. Si cambias una, cambia la otra (hay prueba de paridad).
 - El código Python vive dentro de un template literal de JS: no usar comillas invertidas, `${` ni barras invertidas.
+- Mapas: `SCENARIOS.cohete` (Tierra, oficial; las misiones y pruebas usan este), `luna`, `marte`, `europa`. Cada mapa tiene `theme` (ambientación en renderer.js `THEMES`; el tapete se lee siempre blanco), `reto.metas` (tipos ops/contactos/tiempo/desvio, evaluadas en app.js `evaluateReto`) y marcas con `for` (start/seccion/punta/pad) que se mueven con su elemento en el editor. Las soluciones están en `ejemplos/retos/` y hay prueba que verifica todas las metas. Al iniciar siempre se carga la Tierra; Comparar fuerza la Tierra.
 - Seguimiento línea a línea: el `sys.settrace` del intérprete guarda `lineTrace` ([línea, ms, pila "main@69 › f" o 0, variables o 0]; 0 = sin cambio) y `printEvents` ([índice, texto]). En `app.js`, `startPlayer`/`tickPlayer` avanzan un reloj simulado: `physics.applyTime(t)` mueve el robot con la línea de tiempo de cuadros y el editor resalta la línea, la estela y las líneas que llamaron. Sin `lineTrace` se usa la reproducción anterior por acciones.
 
 ## Requisitos (prioridad según la rúbrica)

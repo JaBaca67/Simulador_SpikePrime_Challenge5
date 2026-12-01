@@ -719,3 +719,105 @@ body.is-focus .sim-outcome {
   body.is-focus .sensor-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .cmd-toggle span { display: none; }
 }
+
+/* ============ Puntos interactivos del robot 3D ============ */
+.hotspot-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity 0.3s; }
+.hotspot-layer.is-on { opacity: 1; }
+.hotspot-layer.is-on .hotspot { pointer-events: auto; }
+.hotspot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  box-shadow: 0 0 0 0 rgba(0, 120, 212, 0.6), 0 2px 6px rgba(0, 0, 0, 0.5);
+  animation: hs-pulse 2.2s infinite;
+  pointer-events: none;
+}
+.hotspot:hover, .hotspot.is-active { background: var(--spike); color: #111; border-color: #111; animation: none; transform-origin: center; }
+@keyframes hs-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(0, 120, 212, 0.55), 0 2px 6px rgba(0, 0, 0, 0.5); }
+  70% { box-shadow: 0 0 0 10px rgba(0, 120, 212, 0), 0 2px 6px rgba(0, 0, 0, 0.5); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 120, 212, 0), 0 2px 6px rgba(0, 0, 0, 0.5); }
+}
+@media (prefers-reduced-motion: reduce) { .hotspot { animation: none; } }
+.hotspot-info {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: min(340px, calc(100% - 28px));
+  padding: 12px 14px;
+  background: rgba(24, 24, 24, 0.95);
+  border: 1px solid var(--border-hi);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font-size: 12.5px;
+  line-height: 1.5;
+  z-index: 3;
+}
+.hotspot-info header { display: flex; align-items: flex-start; gap: 10px; }
+.hotspot-info header div { display: flex; flex-direction: column; flex: 1; }
+.hotspot-info strong { color: var(--fg-strong); font-size: 14px; }
+.hs-num { width: 24px; height: 24px; border-radius: 50%; background: var(--spike); color: #111; display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
+.hs-port { color: var(--fg-dim); font-size: 11.5px; }
+.hs-close { border: 0; background: transparent; color: var(--fg-dim); font-size: 18px; line-height: 1; }
+.hs-close:hover { color: var(--fg-strong); }
+.hotspot-info p { margin: 8px 0; }
+.hs-live { color: #ffb86b; font-family: var(--font-mono); font-size: 12px; }
+.hotspot-info code { display: block; margin: 4px 0; padding: 4px 8px; background: #111; border-radius: 4px; color: #9cdcfe; font-size: 12px; white-space: pre-wrap; }
+.hs-actions { display: flex; gap: 8px; margin-top: 10px; }
+.builder-card.is-final { border-left-color: var(--accent); }
+.builder-host.has-info .builder-card { display: none; }
+.builder-controls .btn { white-space: nowrap; }
+
+/* ============ Mapas y retos espaciales ============ */
+.planet-orb { display: inline-block; width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; box-shadow: inset -5px -4px 8px rgba(0, 0, 0, 0.45), 0 0 8px rgba(255, 255, 255, 0.08); }
+.planet-tierra { background: radial-gradient(circle at 35% 35%, #7ec8ff, #2266c4 55%, #12397a); position: relative; }
+.planet-tierra::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(ellipse 30% 22% at 40% 40%, #4caf50 60%, transparent 62%), radial-gradient(ellipse 22% 16% at 66% 64%, #43a047 60%, transparent 62%); }
+.planet-luna { background: radial-gradient(circle at 35% 35%, #f2f2f0, #a9abb0 55%, #5e6168); }
+.planet-marte { background: radial-gradient(circle at 35% 35%, #ffb38a, #c2532a 55%, #6d2410); }
+.planet-europa { background: radial-gradient(circle at 35% 35%, #ffffff, #c9dfee 50%, #7d9fbd); background-image: radial-gradient(circle at 35% 35%, #ffffff, #c9dfee 50%, #7d9fbd), repeating-linear-gradient(35deg, transparent 0 5px, rgba(150, 80, 40, 0.35) 5px 6px); background-blend-mode: multiply; }
+.map-picker { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.map-picker .planet-orb { width: 18px; height: 18px; }
+.map-picker select { max-width: 270px; background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 3px 4px; color: var(--fg-strong); font-size: 12px; font-weight: 600; letter-spacing: 0.01em; }
+.map-picker select:hover, .map-picker select:focus { background: var(--bg-input); border-color: var(--border-hi); }
+.map-picker option { background: #252526; color: var(--fg); }
+.map-list { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
+.map-card { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 1px solid var(--border-hi); border-radius: 6px; background: #1f1f1f; cursor: pointer; }
+.map-card:hover { background: var(--bg-hover); }
+.map-card.is-active { border-color: var(--accent); background: rgba(0, 120, 212, 0.12); }
+.map-info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.map-info strong { font-size: 12.5px; color: var(--fg-strong); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; color: var(--fg-dim); }
+.map-stars { color: var(--spike); letter-spacing: 1px; font-size: 11px; }
+.map-official { padding: 0 5px; border-radius: 3px; background: #2d2d2d; color: var(--fg-dim); font-size: 10px; }
+.map-badge { padding: 0 5px; border-radius: 3px; background: rgba(204, 167, 0, 0.16); color: var(--warn); font-size: 10px; }
+.map-badge.is-ok { background: rgba(63, 185, 80, 0.16); color: var(--ok); }
+.reto-card { padding: 10px 12px; border: 1px solid var(--border-hi); border-left: 3px solid var(--spike); border-radius: 6px; background: #1c1c1c; }
+.reto-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.reto-card header strong { color: var(--fg-strong); font-size: 12.5px; }
+.reto-card p { margin: 6px 0; color: var(--fg-dim); font-size: 12px; line-height: 1.45; }
+.reto-goals { list-style: none; margin: 6px 0; padding: 0; }
+.reto-goals li { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; font-size: 12px; }
+.reto-goals .goal-ico { width: 14px; text-align: center; color: var(--fg-muted); }
+.reto-goals li.is-ok .goal-ico { color: var(--ok); }
+.reto-goals li.is-fail .goal-ico { color: var(--err); }
+.reto-goals .goal-val { margin-left: auto; font-family: var(--font-mono); color: var(--fg-dim); font-size: 11.5px; }
+.reto-foot { font-size: 11.5px !important; }
+.reto-foot.is-ok { color: var(--ok) !important; font-weight: 600; }
+.map-del { margin-left: auto; }
+.star-on { color: var(--spike); }
+.star-off { color: #4a4a4a; }
+.map-info small { color: var(--fg-dim); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.focus-btn { white-space: nowrap; }
+.map-picker select { max-width: 220px; text-overflow: ellipsis; }
+@media (max-width: 1500px) { .focus-btn span { display: none; } }
