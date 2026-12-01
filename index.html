@@ -9,17 +9,28 @@
   <link rel="apple-touch-icon" href="assets/marca/spike-icon-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=c5a">
-  <script defer src="js/scenarios.js?v=c5a"></script>
-  <script defer src="js/simulator-core.js?v=c5a"></script>
-  <script defer src="js/python-engine.js?v=c5a"></script>
-  <script defer src="js/physics.js?v=c5a"></script>
-  <script defer src="js/renderer.js?v=c5a"></script>
-  <script defer src="js/app.js?v=c5a"></script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=vsc2">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script defer src="js/scenarios.js?v=vsc2"></script>
+  <script defer src="js/simulator-core.js?v=vsc2"></script>
+  <script defer src="js/python-engine.js?v=vsc2"></script>
+  <script defer src="js/physics.js?v=vsc2"></script>
+  <script defer src="js/renderer.js?v=vsc2"></script>
+  <script defer src="js/spike-api.js?v=vsc2"></script>
+  <script defer src="js/editor.js?v=vsc2"></script>
+  <script defer src="js/app.js?v=vsc2"></script>
 </head>
 <body>
-  <header class="topbar">
+  <!-- ============ Barra de título ============ -->
+  <header class="titlebar">
     <div class="brand">
       <div class="brand-plate">
         <img class="brand-logo brand-logo-edu" src="assets/marca/lego-education.png" alt="LEGO Education" width="395" height="96">
@@ -32,443 +43,248 @@
       </div>
     </div>
 
-    <nav class="scenario-tabs" aria-label="Escenarios de simulación">
-      <button type="button" class="sc-tab is-active" data-scenario="cohete">Cohete C#5</button>
-      <button type="button" class="sc-tab" data-scenario="oficial">Oficial 5×5</button>
-      <button type="button" class="sc-tab" data-scenario="escombros">Escombros 6×6</button>
-      <button type="button" class="sc-tab" data-scenario="modular">Modular 7×7</button>
-      <button type="button" class="sc-tab" data-scenario="personalizado">Personalizado</button>
-    </nav>
-
-    <div class="topbar-right">
-      <div class="mode-switch" role="group" aria-label="Modo del intérprete Python">
-        <button type="button" id="mode-lab-btn" class="mode-btn is-active" data-mode="laboratorio">
-          Python 3 Real
-        </button>
-        <button type="button" id="mode-oficial-btn" class="mode-btn" data-mode="oficial">
-          Rúbrica AST
-        </button>
-      </div>
-
-      <button type="button" id="fullscreen-btn" class="btn-fullscreen btn-icon" title="Modo Videojuego / Pantalla Completa">
-        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-        <span>Pantalla Completa</span>
+    <div class="command-center" role="toolbar" aria-label="Ejecución del programa">
+      <button type="button" id="run-btn" class="cmd-btn cmd-run" title="Ejecutar el archivo abierto (Ctrl+Enter)">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg>
+        <span>Ejecutar</span>
       </button>
+      <button type="button" id="stop-btn" class="cmd-btn cmd-stop" disabled title="Detener la ejecución en curso">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+        <span>Detener</span>
+      </button>
+      <button type="button" id="step-btn" class="cmd-btn" title="Ejecutar una acción a la vez">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+        <span>Paso</span>
+      </button>
+      <button type="button" id="reset-btn" class="cmd-btn" title="Volver el robot a la salida conservando los obstáculos">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        <span>Reiniciar</span>
+      </button>
+      <label class="cmd-speed" title="Velocidad de reproducción">
+        <span>Vel.</span>
+        <select id="speed-select" aria-label="Velocidad de reproducción">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+          <option value="99">Instantáneo</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="title-right">
+      <a class="title-link" href="https://education.lego.com/en-us/product-resources/spike-prime/downloads/building-instructions" target="_blank" rel="noopener">Instrucciones LEGO ↗</a>
     </div>
   </header>
 
-  <main class="workbench">
-    <!-- LEFT PANE: Telemetry HUD + Physics Canvas + Teleoperation / Map Editor -->
-    <section class="pane pane-left" aria-label="Cabina de simulación 2D">
-      <!-- Floating Game Mode Top Controls (shown only in Fullscreen Game Mode) -->
-      <div id="game-hud-bar" class="game-hud-bar" hidden>
-        <div class="game-hud-group">
-          <select id="game-scenario-select" aria-label="Cambiar mapa en pantalla completa">
-            <option value="cohete">Cohete C#5</option>
-            <option value="oficial">Oficial 5×5</option>
-            <option value="escombros">Escombros 6×6</option>
-            <option value="modular">Modular 7×7</option>
-            <option value="personalizado">Personalizado</option>
-          </select>
-          <button type="button" id="game-mode-btn" class="btn-chip" title="Alternar entre Python 3 Real y Rúbrica AST">
-            Python 3 Real
-          </button>
-        </div>
+  <div class="workbench" id="workbench">
+    <!-- ============ Barra de actividad ============ -->
+    <nav class="activitybar" aria-label="Vistas">
+      <button type="button" class="act-btn is-active" data-view="explorer" title="Explorador de archivos" aria-label="Explorador">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/></svg>
+      </button>
+      <button type="button" class="act-btn" data-view="scenario" title="Escenario y obstáculos" aria-label="Escenario">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+      </button>
+      <button type="button" class="act-btn" data-view="robot" title="Armado del robot (3D)" aria-label="Robot">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="2"/><circle cx="9" cy="13.5" r="1.4"/><circle cx="15" cy="13.5" r="1.4"/><line x1="12" y1="8" x2="12" y2="4"/><circle cx="12" cy="3.5" r="1"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/></svg>
+      </button>
+      <button type="button" class="act-btn" data-view="reference" title="Referencia de la API SPIKE" aria-label="Referencia">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>
+      </button>
+    </nav>
 
-        <div class="game-hud-group">
-          <button type="button" id="game-run-btn" class="btn-primary btn-sm btn-icon">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-            <span>Ejecutar</span>
+    <!-- ============ Barra lateral ============ -->
+    <aside class="sidebar" id="sidebar">
+      <section class="side-view is-active" id="view-explorer" aria-label="Explorador">
+        <header class="side-head">
+          <span>EXPLORADOR</span>
+          <button type="button" id="new-file-btn" class="icon-btn" title="Nuevo archivo" aria-label="Nuevo archivo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
           </button>
-          <button type="button" id="game-stop-btn" class="btn-danger btn-sm btn-icon" disabled>
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
-            <span>Detener</span>
-          </button>
-          <button type="button" id="game-step-btn" class="btn-secondary btn-sm btn-icon">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
-            <span>Paso</span>
-          </button>
-          <button type="button" id="game-reset-btn" class="btn-ghost btn-sm btn-icon">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-            <span>Reiniciar</span>
-          </button>
-          <button type="button" id="game-manual-btn" class="btn-chip btn-icon" aria-pressed="false">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="13" x2="15.01" y2="13"/><line x1="18" y1="11" x2="18.01" y2="11"/><rect x="2" y="6" width="20" height="12" rx="2"/></svg>
-            <span>WASD</span>
-          </button>
-          <button type="button" id="game-code-btn" class="btn-chip btn-icon" aria-pressed="false">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-            <span>Código</span>
-          </button>
-          <button type="button" id="exit-fullscreen-btn" class="btn-chip btn-icon">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-            <span>Salir</span>
-          </button>
-        </div>
-      </div>
+        </header>
+        <div id="file-tree" class="file-tree"></div>
+      </section>
 
-      <div class="hud-strip">
-        <div class="hud-cell">
-          <span class="hud-k">POSICIÓN</span>
-          <strong id="tele-pos" class="hud-v mono">(1, 1)</strong>
-        </div>
-        <div class="hud-cell hud-energy">
-          <div class="hud-energy-top">
-            <span class="hud-k">ENERGÍA</span>
-            <strong id="tele-energy-text" class="hud-v mono">8 / 8</strong>
+      <section class="side-view" id="view-scenario" aria-label="Escenario" hidden>
+        <header class="side-head"><span>ESCENARIO · COHETE C#5</span></header>
+        <div class="side-body">
+          <p class="side-text">Mesa de 1600 × 1000 mm. Edita los obstáculos antes de ejecutar; se conservan al reiniciar.</p>
+          <div class="seg" role="group" aria-label="Herramienta de obstáculos">
+            <button type="button" class="seg-btn obs-tool is-active" data-obs-tool="mover">Mover</button>
+            <button type="button" class="seg-btn obs-tool" data-obs-tool="agregar">Agregar</button>
+            <button type="button" class="seg-btn obs-tool" data-obs-tool="eliminar">Eliminar</button>
           </div>
-          <div id="tele-energy-bar" class="energy-bar" aria-hidden="true"></div>
-        </div>
-        <div class="hud-cell">
-          <span class="hud-k">MÓDULO</span>
-          <strong id="tele-module" class="hud-v" data-state="disponible">disponible</strong>
-        </div>
-        <div class="hud-cell">
-          <span class="hud-k">GARRA</span>
-          <strong id="tele-claw" class="hud-v mono">abierta</strong>
-        </div>
-        <div class="hud-cell">
-          <span class="hud-k">SONAR D · VEL</span>
-          <strong id="tele-physics" class="hud-v mono">85 cm · 0.0 u/s</strong>
-        </div>
-      </div>
-
-      <div id="sensor-strip" class="hud-strip sensor-strip" hidden>
-        <div class="hud-cell">
-          <span class="hud-k">POSICIÓN · RUMBO</span>
-          <strong id="sen-pos" class="hud-v mono">100, 500 mm</strong>
-        </div>
-        <div class="hud-cell">
-          <span class="hud-k">TIEMPO SIMULADO</span>
-          <strong id="sen-time" class="hud-v mono">0.0 s</strong>
-        </div>
-        <div class="hud-cell">
-          <span class="hud-k">COLOR · PUERTO E</span>
-          <strong class="hud-v mono"><i id="sen-color-swatch" class="color-swatch"></i><span id="sen-color">—</span></strong>
-        </div>
-        <div class="hud-cell">
-          <span class="hud-k">FUERZA · PUERTO F</span>
-          <strong id="sen-force" class="hud-v mono">0 dN · libre</strong>
-        </div>
-        <div class="hud-cell">
-          <span class="hud-k">DISTANCIA · PUERTO D</span>
-          <strong id="sen-dist" class="hud-v mono">-1</strong>
-        </div>
-        <div class="hud-cell">
-          <span class="hud-k">OPERACIONES</span>
-          <strong id="sen-ops" class="hud-v mono">0 / 2</strong>
-        </div>
-      </div>
-
-      <div class="canvas-viewport">
-        <canvas id="arena-canvas" aria-label="Pista de simulación espacial 2D"></canvas>
-      </div>
-
-      <!-- Floating Game Mode Mission Status Toast -->
-      <div id="game-toast" class="game-toast is-idle" hidden aria-live="polite">
-        <strong id="game-toast-title">Sistema listo</strong>
-        <span id="game-toast-detail"></span>
-      </div>
-
-      <div class="stage-bar">
-        <div class="stage-controls">
-          <label class="speed-control">
-            <span>Vel.</span>
-            <select id="speed-select" aria-label="Velocidad de simulación">
-              <option value="0.5">0.5×</option>
-              <option value="1" selected>1×</option>
-              <option value="2">2×</option>
-              <option value="99">Instant</option>
-            </select>
-          </label>
-          <button type="button" id="manual-toggle-btn" class="btn-chip btn-icon" aria-pressed="false">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="13" x2="15.01" y2="13"/><line x1="18" y1="11" x2="18.01" y2="11"/><rect x="2" y="6" width="20" height="12" rx="2"/></svg>
-            <span>Control Manual (WASD)</span>
-          </button>
-        </div>
-
-        <div id="legend-c5" class="legend-strip" aria-label="Leyenda de puertos" hidden>
-          <span><b class="port-tag">A·B</b>Motores</span>
-          <span><b class="port-tag">C</b>Garra</span>
-          <span><b class="port-tag port-d">D</b>Ultrasónico</span>
-          <span><b class="port-tag port-e">E</b>Color</span>
-          <span><b class="port-tag port-f">F</b>Fuerza</span>
-        </div>
-        <div id="legend-c4" class="legend-strip" aria-label="Leyenda del tablero">
-          <span><i class="dot dot-rover"></i>Rover</span>
-          <span><i class="dot dot-module"></i>Módulo</span>
-          <span><i class="dot dot-delivery"></i>Ensamblaje</span>
-          <span><i class="dot dot-obstacle"></i>Obstáculo</span>
-        </div>
-      </div>
-
-      <!-- Manual Physics Teleoperation Bar -->
-      <div id="manual-bar" class="sub-bar" hidden>
-        <div class="manual-pad">
-          <span class="sub-title">TELEOPERACIÓN:</span>
-          <button type="button" class="pad-btn btn-icon" data-key="up" title="Acelerar adelante (W / Flecha arriba)">
-            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
-            <span>W</span>
-          </button>
-          <button type="button" class="pad-btn btn-icon" data-key="left" title="Girar izquierda (A / Flecha izquierda)">
-            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
-            <span>A</span>
-          </button>
-          <button type="button" class="pad-btn btn-icon" data-key="down" title="Reversa (S / Flecha abajo)">
-            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-            <span>S</span>
-          </button>
-          <button type="button" class="pad-btn btn-icon" data-key="right" title="Girar derecha (D / Flecha derecha)">
-            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-            <span>D</span>
-          </button>
-        </div>
-        <div class="manual-claw">
-          <button type="button" id="manual-grab-btn" class="btn-chip-accent btn-icon">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v5"/><path d="M7 11l3-4h4l3 4"/><path d="M7 11c-2 2-2 6 1 8"/><path d="M17 11c2 2 2 6-1 8"/></svg>
-            <span>Recoger / Entregar (Espacio)</span>
-          </button>
-          <button type="button" id="manual-claw-toggle" class="btn-chip">Abrir / Cerrar</button>
-        </div>
-      </div>
-
-      <!-- Challenge #5: editor de obstáculos con el mouse -->
-      <div id="obstacle-editor-bar" class="sub-bar" hidden>
-        <div class="editor-tools" role="group" aria-label="Editor de obstáculos">
-          <span class="sub-title">OBSTÁCULOS:</span>
-          <button type="button" class="obs-tool tool-btn is-active" data-obs-tool="mover" title="Arrastra un obstáculo para moverlo">Mover</button>
-          <button type="button" class="obs-tool tool-btn" data-obs-tool="agregar" title="Haz clic en la mesa para agregar un obstáculo">Agregar</button>
-          <button type="button" class="obs-tool tool-btn" data-obs-tool="eliminar" title="Haz clic en un obstáculo para eliminarlo">Eliminar</button>
-          <button type="button" id="obs-restore-btn" class="btn-chip">Mapa original</button>
-        </div>
-        <span id="obs-hint" class="obs-hint">Arrastra para mover · clic derecho elimina · se conservan al reiniciar</span>
-      </div>
-
-      <!-- Custom Scenario Builder Bar -->
-      <div id="map-editor-bar" class="sub-bar" hidden>
-        <div class="editor-tools" role="group" aria-label="Herramientas de edición de mapa">
-          <span class="sub-title">CONSTRUCTOR:</span>
-          <button type="button" class="tool-btn is-active" data-tool="obstacle">Obstáculo</button>
-          <button type="button" class="tool-btn" data-tool="start">Inicio</button>
-          <button type="button" class="tool-btn" data-tool="module">Módulo</button>
-          <button type="button" class="tool-btn" data-tool="delivery">Entrega</button>
-          <button type="button" id="random-map-btn" class="btn-chip btn-icon">
-            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
-            <span>Aleatorio</span>
-          </button>
-        </div>
-        <label class="energy-input-wrap">
-          <span>Energía</span>
-          <input type="number" id="custom-energy-input" min="1" max="40" value="10">
-        </label>
-      </div>
-    </section>
-
-    <!-- RIGHT PANE: Python 3 IDE + Snippets + Console / Log / Official Suite Tabs -->
-    <section id="ide-pane" class="pane pane-right" aria-label="IDE Python 3 y diagnósticos">
-      <div class="ide-header">
-        <div class="ide-title-group">
-          <span class="file-pill mono">mision.py</span>
-          <button type="button" id="close-drawer-btn" class="btn-chip btn-icon drawer-close-btn" hidden>
-            <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            <span>Ocultar</span>
-          </button>
-        </div>
-
-        <div class="preset-group">
-          <select id="preset-select" aria-label="Seleccionar plantilla o caso de prueba">
-            <optgroup label="Challenge #5 · Cohete (SPIKE App 3)">
-              <option value="mision_inicial" selected>Misión inicial (ejemplos/mision_inicial.py)</option>
-              <option value="mision_optimizada">Misión optimizada (ejemplos/mision_optimizada.py)</option>
-              <option value="c5_color">Prueba 1 · Marca de color (E)</option>
-              <option value="c5_fuerza">Prueba 2 · Contacto (F)</option>
-              <option value="c5_distancia">Prueba 3 · Obstáculo ultrasónico (D)</option>
-              <option value="c5_no_admitida">Prueba 4 · Instrucción no admitida</option>
-              <option value="c5_ciclo">Prueba 5 · Ciclo infinito (límite)</option>
-            </optgroup>
-            <optgroup label="SPIKE Prime Hub Real (Python 3)">
-              <option value="lab_basica">SPIKE 0. Plantilla básica (Hub real)</option>
-              <option value="spike_mision">SPIKE 1. Misión completa Motores + Garra (5×5)</option>
-              <option value="spike_sonar">SPIKE 2. Navegación con Sonar (Escombros 6×6)</option>
-              <option value="spike_app3">SPIKE 3. API SPIKE App 3 async (5×5)</option>
-              <option value="spike_gyro">SPIKE 4. Giroscopio y Color (Modular 7×7)</option>
-            </optgroup>
-            <optgroup label="Casos Oficiales · Challenge #4 (AST)">
-              <option value="exito">1. Entrega exitosa</option>
-              <option value="obstaculo">2. Choque con obstáculo</option>
-              <option value="limite">3. Salida del mapa</option>
-              <option value="carga">4. Entrega sin carga</option>
-              <option value="energia">5. Energía agotada</option>
-              <option value="codigo">6. Instrucción desconocida</option>
-              <option value="incompleta">7. Misión incompleta</option>
-            </optgroup>
-          </select>
-          <button type="button" id="load-preset-btn" class="btn-secondary">Cargar</button>
-        </div>
-      </div>
-
-      <div id="snippet-bar" class="snippet-bar" aria-label="Ayudas de código SPIKE Prime">
-        <span class="snippet-label">Ayudas SPIKE:</span>
-        <button type="button" id="load-basic-btn" class="snip-btn snip-accent" title="Restaurar plantilla básica SPIKE Prime">Plantilla básica</button>
-        <button type="button" class="snip-btn" data-snip="move" title="Avanzar 20 cm con MotorPair">+ motores.move()</button>
-        <button type="button" class="snip-btn" data-snip="turn" title="Girar 90 grados con move_tank">+ girar 90°</button>
-        <button type="button" class="snip-btn" data-snip="claw" title="Cerrar/abrir motor C de la garra">+ garra (Motor C)</button>
-        <button type="button" class="snip-btn" data-snip="sonar" title="Bucle while con DistanceSensor">+ while sonar</button>
-        <button type="button" id="clear-code-btn" class="snip-btn snip-clear btn-icon">
-          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
-          <span>Limpiar</span>
-        </button>
-      </div>
-
-      <!-- Code Editor with Real Python Syntax Highlighting -->
-      <div class="editor-container">
-        <div id="editor-gutter" class="editor-gutter" aria-hidden="true"></div>
-        <div class="editor-stage">
-          <div id="editor-highlights" class="editor-highlights" aria-hidden="true"></div>
-          <textarea
-            id="code-editor"
-            class="code-editor"
-            spellcheck="false"
-            autocapitalize="off"
-            autocomplete="off"
-            aria-label="Editor de código Python 3"
-          ></textarea>
-        </div>
-      </div>
-
-      <div class="ide-actions">
-        <div class="run-group">
-          <button type="button" id="run-btn" class="btn-primary btn-icon">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-            <span>Ejecutar</span>
-          </button>
-          <button type="button" id="stop-btn" class="btn-danger btn-icon" disabled title="Detener la ejecución en curso">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
-            <span>Detener</span>
-          </button>
-          <button type="button" id="step-btn" class="btn-secondary btn-icon">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
-            <span>Paso</span>
-          </button>
-          <button type="button" id="reset-btn" class="btn-ghost btn-icon">
-            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-            <span>Reiniciar</span>
-          </button>
-        </div>
-        <button type="button" id="api-toggle-btn" class="btn-ghost btn-sm btn-icon" aria-expanded="false">
-          <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-          <span>Referencia API</span>
-        </button>
-      </div>
-
-      <!-- Bottom Integrated Dock with 3 Tabs -->
-      <div class="dock">
-        <div class="dock-tabs" role="tablist" aria-label="Paneles de salida">
-          <button type="button" class="dock-tab is-active" data-tab="consola" role="tab" aria-selected="true">
-            Consola &amp; Estado
-          </button>
-          <button type="button" class="dock-tab" data-tab="bitacora" role="tab" aria-selected="false">
-            Bitácora (<span id="log-count">0</span>)
-          </button>
-          <button type="button" class="dock-tab" data-tab="pruebas5" role="tab" aria-selected="false">
-            Pruebas C#5 (<span id="runs-count">0</span>)
-          </button>
-          <button type="button" class="dock-tab" data-tab="rubrica" role="tab" aria-selected="false">
-            Pruebas Challenge #4
-          </button>
-        </div>
-
-        <!-- Tab 1: Console & Mission Outcome -->
-        <div id="tab-consola" class="dock-panel is-active" role="tabpanel">
-          <div id="outcome-banner" class="outcome-banner is-idle" aria-live="polite">
-            <div class="outcome-text">
-              <strong id="outcome-title">Sistema listo</strong>
-              <p id="outcome-detail">Escribe código Python real o carga una plantilla para iniciar.</p>
-            </div>
-            <div id="expected-box" class="expected-box" hidden>
-              <span class="expected-tag">Esperado:</span>
-              <span id="expected-text"></span>
-            </div>
+          <h3 class="side-sub">Obstáculos (160 mm)</h3>
+          <ul id="obstacle-list" class="obstacle-list"></ul>
+          <div class="side-actions">
+            <button type="button" id="obs-add-btn" class="btn">+ Agregar</button>
+            <button type="button" id="obs-restore-btn" class="btn btn-ghost">Mapa original</button>
           </div>
+          <h3 class="side-sub">Elementos de la mesa</h3>
+          <ul id="scenario-items" class="kv-list"></ul>
+        </div>
+      </section>
 
-          <div id="lab-stdout-box" class="stdout-panel" hidden>
-            <div class="stdout-header">Salida Python (<code>stdout</code>)</div>
-            <pre id="lab-stdout-pre"></pre>
+      <section class="side-view" id="view-robot" aria-label="Robot" hidden>
+        <header class="side-head"><span>ROBOT · ARMADO</span></header>
+        <div class="side-body">
+          <ol id="build-steps" class="build-steps"></ol>
+          <h3 class="side-sub">Puertos</h3>
+          <table class="port-table">
+            <tbody>
+              <tr><td><b class="port-tag">A</b></td><td>Motor grande izquierdo</td></tr>
+              <tr><td><b class="port-tag">B</b></td><td>Motor grande derecho</td></tr>
+              <tr><td><b class="port-tag">C</b></td><td>Motor mediano · garra</td></tr>
+              <tr><td><b class="port-tag port-d">D</b></td><td>Ultrasónico · 72 mm</td></tr>
+              <tr><td><b class="port-tag port-e">E</b></td><td>Color · 60 mm</td></tr>
+              <tr><td><b class="port-tag port-f">F</b></td><td>Fuerza · 84 mm</td></tr>
+            </tbody>
+          </table>
+          <p class="side-text">Modelo 3D propio y simplificado. Para armar el robot real usa las <a href="https://education.lego.com/en-us/product-resources/spike-prime/downloads/building-instructions" target="_blank" rel="noopener">instrucciones oficiales de LEGO Education</a> (Driving Base 1, 2 y 3).</p>
+        </div>
+      </section>
+
+      <section class="side-view" id="view-reference" aria-label="Referencia" hidden>
+        <header class="side-head"><span>REFERENCIA SPIKE</span></header>
+        <div class="side-body">
+          <input type="search" id="ref-search" class="ref-search" placeholder="Buscar: distance, garra, color…" aria-label="Buscar en la referencia">
+          <p class="side-text">Clic en una función para insertarla en el editor.</p>
+          <div id="ref-list" class="ref-list"></div>
+        </div>
+      </section>
+    </aside>
+    <div class="sash sash-v" id="sash-sidebar" aria-hidden="true"></div>
+
+    <!-- ============ Área de trabajo ============ -->
+    <main class="work" id="work">
+      <section class="editor-group" aria-label="Editor">
+        <div class="tabs" id="editor-tabs" role="tablist" aria-label="Archivos abiertos"></div>
+        <div class="breadcrumbs" id="breadcrumbs"></div>
+        <div class="editor-host" id="editor-host"></div>
+        <div class="builder-host" id="builder-host" hidden>
+          <div class="builder-canvas" id="builder-canvas"></div>
+          <div class="builder-card" id="builder-card" aria-live="polite">
+            <span class="builder-step" id="builder-step">Paso 1 de 9</span>
+            <h2 id="builder-title">Cargando modelo 3D…</h2>
+            <p id="builder-text"></p>
+            <code id="builder-code" hidden></code>
           </div>
+          <div class="builder-controls">
+            <button type="button" id="builder-prev" class="btn">◀ Anterior</button>
+            <button type="button" id="builder-next" class="btn btn-primary">Siguiente ▶</button>
+            <button type="button" id="builder-rotate" class="btn btn-ghost" aria-pressed="true">Girar: sí</button>
+          </div>
+        </div>
+      </section>
 
-          <div id="api-quick" class="api-quick" hidden>
-            <div id="api-reference"></div>
+      <div class="sash sash-v sash-work" id="sash-sim" aria-hidden="true"></div>
+
+      <section class="sim-pane" aria-label="Simulador">
+        <header class="pane-head">
+          <span>SIMULADOR · COHETE C#5</span>
+          <div class="seg seg-sm" role="group" aria-label="Herramienta de obstáculos">
+            <button type="button" class="seg-btn obs-tool is-active" data-obs-tool="mover" title="Arrastra un obstáculo">Mover</button>
+            <button type="button" class="seg-btn obs-tool" data-obs-tool="agregar" title="Clic en la mesa para agregar">Agregar</button>
+            <button type="button" class="seg-btn obs-tool" data-obs-tool="eliminar" title="Clic en un obstáculo para eliminarlo">Eliminar</button>
+          </div>
+        </header>
+
+        <div class="sensor-cards" id="sensor-strip">
+          <div class="s-card">
+            <span class="s-k"><b class="port-tag">⌖</b>Posición · rumbo</span>
+            <strong id="sen-pos" class="s-v">100, 500 mm · 0°</strong>
+          </div>
+          <div class="s-card">
+            <span class="s-k"><b class="port-tag">⏱</b>Tiempo simulado</span>
+            <strong id="sen-time" class="s-v">0.0 s</strong>
+          </div>
+          <div class="s-card">
+            <span class="s-k"><b class="port-tag">✓</b>Operaciones</span>
+            <strong id="sen-ops" class="s-v">0 / 2</strong>
+          </div>
+          <div class="s-card">
+            <span class="s-k"><b class="port-tag port-e">E</b>Color</span>
+            <strong class="s-v"><i id="sen-color-swatch" class="color-swatch"></i><span id="sen-color">—</span></strong>
+          </div>
+          <div class="s-card">
+            <span class="s-k"><b class="port-tag port-f">F</b>Fuerza</span>
+            <strong id="sen-force" class="s-v">0 dN · libre</strong>
+          </div>
+          <div class="s-card">
+            <span class="s-k"><b class="port-tag port-d">D</b>Distancia</span>
+            <strong id="sen-dist" class="s-v">-1 · sin eco</strong>
           </div>
         </div>
 
-        <!-- Tab 2: Step Log + Text Map -->
-        <div id="tab-bitacora" class="dock-panel" role="tabpanel" hidden>
-          <div class="bitacora-split">
-            <div class="log-scroll">
-              <table class="log-table">
-                <thead>
-                  <tr>
-                    <th>Lín</th>
-                    <th>Acción</th>
-                    <th>Resultado</th>
-                    <th>Pos</th>
-                    <th id="log-last-col">Energía</th>
-                  </tr>
-                </thead>
-                <tbody id="log-tbody">
-                  <tr><td colspan="5" class="empty-cell">Sin acciones ejecutadas aún.</td></tr>
-                </tbody>
-              </table>
-            </div>
-            <pre id="text-map-pre" class="text-map-pre"></pre>
-          </div>
+        <div class="canvas-viewport" id="canvas-viewport">
+          <canvas id="arena-canvas" class="is-editable" aria-label="Mesa del Challenge #5 con el robot SPIKE Prime"></canvas>
+        </div>
+        <p class="sim-hint">Arrastra un obstáculo para moverlo · clic derecho para eliminarlo · los cambios se conservan al reiniciar</p>
+      </section>
+
+      <div class="sash sash-h" id="sash-panel" aria-hidden="true"></div>
+
+      <!-- ============ Panel inferior ============ -->
+      <section class="panel" id="panel" aria-label="Salida">
+        <div class="panel-tabs" role="tablist">
+          <button type="button" class="panel-tab is-active" data-panel="terminal" role="tab">TERMINAL</button>
+          <button type="button" class="panel-tab" data-panel="problems" role="tab">PROBLEMAS <span class="badge" id="problems-count">0</span></button>
+          <button type="button" class="panel-tab" data-panel="log" role="tab">BITÁCORA <span class="badge" id="log-count">0</span></button>
+          <button type="button" class="panel-tab" data-panel="runs" role="tab">PRUEBAS C#5 <span class="badge" id="runs-count">0</span></button>
+          <span class="panel-spacer"></span>
+          <button type="button" id="terminal-clear" class="icon-btn" title="Limpiar terminal" aria-label="Limpiar terminal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>
+          </button>
         </div>
 
-        <!-- Tab C#5: registro de ejecuciones y comparación inicial vs optimizada -->
-        <div id="tab-pruebas5" class="dock-panel" role="tabpanel" hidden>
-          <div class="suite-bar">
-            <span>Cada ejecución en <strong>Cohete C#5</strong> queda registrada con el escenario usado.</span>
-            <div class="suite-actions">
-              <button type="button" id="compare-btn" class="btn-primary btn-sm">Comparar inicial vs optimizada</button>
-              <button type="button" id="export-csv-btn" class="btn-chip">Exportar CSV</button>
-              <button type="button" id="clear-runs-btn" class="btn-chip">Limpiar</button>
-            </div>
+        <div class="panel-body is-active" id="panel-terminal">
+          <div id="outcome-banner" class="outcome is-idle" aria-live="polite">
+            <strong id="outcome-title">Sistema listo</strong>
+            <span id="outcome-detail">Abre un archivo del explorador y pulsa Ejecutar.</span>
+            <span id="expected-box" class="expected" hidden>Esperado: <span id="expected-text"></span></span>
           </div>
-          <div class="log-scroll">
-            <table class="log-table runs-table">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Programa</th>
-                  <th>Obstáculos (mm)</th>
-                  <th>Tiempo</th>
-                  <th>Operaciones</th>
-                  <th>Contactos</th>
-                  <th>Err. alin.</th>
-                  <th>Desvío</th>
-                  <th>Resultado</th>
-                </tr>
-              </thead>
-              <tbody id="runs-tbody">
-                <tr><td colspan="9" class="empty-cell">Ejecuta una misión en el escenario Cohete C#5.</td></tr>
-              </tbody>
-            </table>
-          </div>
+          <pre id="terminal" class="terminal"></pre>
         </div>
 
-        <!-- Tab 3: Interactive 6+1 Official Rubric Suite -->
-        <div id="tab-rubrica" class="dock-panel" role="tabpanel" hidden>
-          <div class="suite-bar">
-            <span>Evaluación oficial con <code>ast.parse()</code></span>
-            <button type="button" id="run-suite-btn" class="btn-primary btn-sm btn-icon">
-              <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-              <span>Ejecutar los 7 casos</span>
-            </button>
-          </div>
-          <div id="suite-list" class="suite-list"></div>
+        <div class="panel-body" id="panel-problems" hidden>
+          <ul id="problems-list" class="problems-list"></ul>
         </div>
-      </div>
-    </section>
-  </main>
+
+        <div class="panel-body" id="panel-log" hidden>
+          <table class="data-table">
+            <thead><tr><th>Lín</th><th>Acción</th><th>Resultado</th><th>Posición</th><th>Tiempo</th></tr></thead>
+            <tbody id="log-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="panel-body" id="panel-runs" hidden>
+          <div class="runs-bar">
+            <span>Cada ejecución queda registrada con los obstáculos usados.</span>
+            <button type="button" id="compare-btn" class="btn btn-primary">Comparar inicial vs optimizada</button>
+            <button type="button" id="export-csv-btn" class="btn">Exportar CSV</button>
+            <button type="button" id="clear-runs-btn" class="btn btn-ghost">Limpiar</button>
+          </div>
+          <table class="data-table runs-table">
+            <thead><tr><th>#</th><th>Programa</th><th>Obstáculos (mm)</th><th>Tiempo</th><th>Operaciones</th><th>Contactos</th><th>Err. alin.</th><th>Desvío</th><th>Resultado</th></tr></thead>
+            <tbody id="runs-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ============ Barra de estado ============ -->
+  <footer class="statusbar">
+    <span class="sb-item" id="sb-python"><i class="dot dot-loading"></i>Python: cargando…</span>
+    <button type="button" class="sb-item sb-btn" id="sb-problems" title="Ver problemas">⊗ 0 &nbsp;⚠ 0</button>
+    <span class="sb-item" id="sb-scenario">Cohete C#5 · 1 obstáculo</span>
+    <span class="sb-spacer"></span>
+    <span class="sb-item" id="sb-cursor">Ln 1, Col 1</span>
+    <span class="sb-item">Espacios: 4</span>
+    <span class="sb-item">UTF-8</span>
+    <span class="sb-item" id="sb-editor">Python 3 · SPIKE App 3</span>
+    <span class="sb-item" id="sb-time">⏱ 0.0 s</span>
+  </footer>
 </body>
 </html>

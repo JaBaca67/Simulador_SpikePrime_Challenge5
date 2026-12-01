@@ -569,11 +569,18 @@
         ctx.beginPath();
         ctx.arc(end.cx, end.cy, 4, 0, Math.PI * 2);
         ctx.fill();
-        ctx.font = '700 10px "JetBrains Mono", monospace';
+        // Etiqueta de la lectura con fondo propio, encima del haz
+        const label = `D ${physics.sensors.distMm} mm`;
+        ctx.font = '700 10.5px "JetBrains Mono", monospace';
+        const tw = ctx.measureText(label).width + 10;
+        const mx = (start.cx + end.cx) / 2 - tw / 2;
+        const my = (start.cy + end.cy) / 2 - 22;
+        ctx.fillStyle = 'rgba(8, 47, 73, 0.92)';
+        ctx.fillRect(mx, my, tw, 16);
+        ctx.fillStyle = '#e0f2fe';
         ctx.textAlign = 'left';
-        ctx.textBaseline = 'bottom';
-        ctx.fillStyle = '#075985';
-        ctx.fillText(`${physics.sensors.distMm} mm`, end.cx + 6, end.cy - 4);
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, mx + 5, my + 8.5);
       }
       ctx.restore();
     }
@@ -632,7 +639,8 @@
         ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
         ctx.stroke();
       }
-      if (comp.state === 'disponible' || comp.state === 'suelta') {
+      // La marca de color ya rotula la pieza en su lugar; solo se rotula si quedó suelta en otro sitio
+      if (comp.state === 'suelta') {
         ctx.setLineDash([]);
         ctx.font = `700 ${Math.max(8, Math.round(cs * 0.1))}px "JetBrains Mono", monospace`;
         ctx.textAlign = 'center';

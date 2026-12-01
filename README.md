@@ -19,7 +19,7 @@ cd Simulador_SpikePrime_Challenge5
 python -m http.server 8080
 ```
 
-Abre **http://localhost:8080**. El simulador inicia en el escenario **Cohete C#5** con la misión inicial cargada.
+Abre **http://localhost:8080**. El simulador abre `mision_inicial.py` en el editor y la mesa del escenario **Cohete C#5**.
 
 > Usa el servidor local. Las misiones se leen desde `ejemplos/*.py`, y el navegador no permite esa lectura si abres `index.html` con doble clic.
 
@@ -31,41 +31,70 @@ node tests/verify_simulator.mjs
 
 ## 2. Cómo usarlo
 
-1. **Escenario.** Pestaña **Cohete C#5**. La mesa mide 1600 × 1000 mm y la regla está en milímetros. Contiene:
-   - **Zona de salida:** azul.
-   - **Sección del cohete:** sobre la marca amarilla.
-   - **Punta:** sobre la marca roja.
-   - **Plataforma de ensamblaje:** verde.
-   - **Obstáculos:** bloques de 160 mm.
-2. **Configurar obstáculos (antes de ejecutar).** Usa la barra **OBSTÁCULOS** bajo la mesa:
-   - **Mover:** arrastra un obstáculo. Se ajusta en pasos de 20 mm y muestra su posición en mm.
-   - **Agregar:** haz clic en un lugar libre de la mesa.
-   - **Eliminar:** haz clic sobre el obstáculo, o clic derecho en cualquier modo.
-   - **Mapa original:** restaura los obstáculos iniciales.
+La interfaz imita a **Visual Studio Code**: barra de actividad a la izquierda, explorador de archivos, editor con pestañas, panel del simulador a la derecha, panel inferior y barra de estado. Los bordes entre paneles se pueden arrastrar para cambiar su tamaño.
 
-   Mientras arrastras, el panel de sensores se actualiza en vivo. No se permite tapar la zona de salida.
-3. **Programa.** Escribe o pega código en el editor, o elige una plantilla y pulsa **Cargar**. Plantillas disponibles:
-   - Misión inicial y misión optimizada.
-   - Prueba 1 · Marca de color.
-   - Prueba 2 · Contacto.
-   - Prueba 3 · Obstáculo ultrasónico.
-   - Prueba 4 · Instrucción no admitida.
-   - Prueba 5 · Ciclo infinito.
-4. **Ejecutar / Detener / Reiniciar.**
-   - **Ejecutar** (o `Ctrl+Enter`) valida y simula el programa, y luego reproduce el recorrido resaltando cada línea.
-   - **Detener** interrumpe la reproducción y deja el robot donde está.
+1. **Explorador (ícono de archivo).** Contiene:
+   - **MISIONES:** `mision_inicial.py` y `mision_optimizada.py`, leídos de `ejemplos/`.
+   - **PRUEBAS DEL ENUNCIADO:** cinco programas.
+     - `prueba_1_color.py`: marca de color.
+     - `prueba_2_contacto.py`: contacto.
+     - `prueba_3_distancia.py`: obstáculo ultrasónico.
+     - `prueba_4_no_admitida.py`: instrucción no compatible.
+     - `prueba_5_ciclo.py`: ciclo infinito.
+   - **MI CÓDIGO:** con el botón **+** se crean archivos propios con la estructura SPIKE ya escrita.
+
+   Los cambios se guardan en el navegador.
+2. **Editor (Monaco, el mismo de VS Code).**
+   - **Autocompletado:** al escribir `motor_pair.`, `force_sensor.`, `color.`… aparecen las funciones admitidas con su explicación en español. También se sugieren las variables y funciones de tu programa y fragmentos como «hasta tocar (fuerza)», «hasta color» o «girar 90° derecha».
+   - **Ayudas:** al pasar el mouse sobre una función se muestra su documentación; al abrir paréntesis, la firma con el parámetro actual.
+   - **Pestaña PROBLEMAS (antes de ejecutar):** avisa de llamadas que no existen (por ejemplo `motor_pair.volar`) y de movimientos sin `await`.
+   - Sin ligaduras tipográficas: `!=` se ve como `!=`, no como `≠`.
+3. **Escenario (ícono de mapa) y mesa del simulador.** La mesa mide 1600 × 1000 mm, con la regla en milímetros. Contiene:
+   - zona de salida azul;
+   - sección sobre la marca amarilla;
+   - punta sobre la marca roja;
+   - plataforma verde;
+   - obstáculos de 160 mm.
+
+   Herramientas para los obstáculos (en la cabecera del simulador o en la vista Escenario):
+   - **Mover:** arrastrar; se ajusta cada 20 mm y muestra la posición en mm.
+   - **Agregar:** clic en un lugar libre de la mesa.
+   - **Eliminar:** clic sobre el obstáculo, o clic derecho en cualquier modo.
+
+   La vista Escenario también lista los obstáculos con sus coordenadas y tiene **Mapa original**. Mientras arrastras, las lecturas de los sensores se actualizan en vivo. No se permite tapar la zona de salida.
+4. **Robot (ícono de robot).** Abre `armado_robot.3d`, un **visor 3D del robot pieza a pieza** en 9 pasos:
+   1. Chasis.
+   2. Motores A/B.
+   3. Ruedas.
+   4. Hub.
+   5. Garra C.
+   6. Ultrasónico D.
+   7. Color E.
+   8. Fuerza F.
+   9. Robot completo.
+
+   Cada pieza nueva cae a su lugar resaltada, con su cable al puerto, una explicación y un ejemplo de código. Se gira con el mouse. Es un modelo propio y simplificado con las mismas medidas que usa el simulador; para armar el robot real se enlazan las instrucciones oficiales de LEGO Education.
+5. **Referencia (ícono de libro).** Lista buscable de toda la API admitida; un clic inserta la llamada en el editor.
+6. **Ejecutar / Detener / Paso / Reiniciar** (barra de título).
+   - **Ejecutar** (`Ctrl+Enter`) corre el archivo abierto y reproduce el recorrido resaltando la línea activa con ▶.
+   - **Detener** interrumpe la reproducción.
+   - **Paso** avanza una acción a la vez.
    - **Reiniciar** vuelve el robot a la salida **conservando los obstáculos**, para repetir la prueba con la misma configuración.
-5. **Lecturas en vivo.** La franja superior muestra:
-   - La posición en mm y el rumbo.
-   - El tiempo simulado.
-   - El color (puerto E).
-   - La fuerza (puerto F).
-   - La distancia (puerto D).
-   - Las operaciones logradas.
+   - **Vel.** cambia la velocidad de reproducción.
+7. **Lecturas en vivo.** Seis tarjetas sobre la mesa:
+   - posición en mm y rumbo;
+   - tiempo simulado;
+   - operaciones logradas;
+   - color (E);
+   - fuerza (F);
+   - distancia (D).
 
-   En la mesa, el haz azul es el ultrasónico, el émbolo frontal se pone rojo al presionarse y el anillo del sensor de color toma el color detectado.
-6. **Resultado.** Al terminar se muestran el **tiempo simulado**, las **operaciones logradas (n/2)**, los contactos con obstáculos y los errores de alineación. La pestaña **Bitácora** lista cada acción con su línea, posición en mm y tiempo.
-7. **Pruebas C#5.** Cada ejecución en el escenario del cohete se registra con los obstáculos usados. **Comparar inicial vs optimizada** ejecuta ambas versiones en el escenario actual. **Exportar CSV** descarga la tabla.
+   En la mesa, el haz azul es el ultrasónico con su lectura, el émbolo frontal se pone rojo al presionarse y el anillo del sensor de color toma el color detectado.
+8. **Panel inferior.**
+   - **TERMINAL:** la salida de `print`, el resultado con el tiempo simulado y las operaciones logradas (n/2), y los errores con su línea.
+   - **PROBLEMAS:** clic para ir a la línea.
+   - **BITÁCORA:** cada acción con línea, posición en mm y tiempo.
+   - **PRUEBAS C#5:** registro de ejecuciones con los obstáculos usados, **Comparar inicial vs optimizada** y **Exportar CSV**.
 
 ## 3. Robot virtual y puertos
 
@@ -145,7 +174,7 @@ Los bordes de la mesa son bajos y el haz no los detecta, como en una mesa WRO. P
 
   Además, se detiene si choca antes de llegar a la plataforma.
 
-Resultados en el escenario original (un obstáculo en 900, 500 mm), obtenidos con `node tests/verify_simulator.mjs` y con el botón **Comparar inicial vs optimizada**:
+Resultados en el escenario original (un obstáculo en 900, 500 mm), obtenidos con `node tests/verify_simulator.mjs` y con el botón **Comparar inicial vs optimizada** (panel PRUEBAS C#5):
 
 | Versión | Tiempo simulado | Operaciones | Contactos | Errores de alineación | Desvío total |
 |---|---:|---:|---:|---:|---:|
@@ -157,26 +186,24 @@ Las pruebas con el obstáculo en otras posiciones están en el informe.
 ## 6. Estructura
 
 ```text
-index.html                 Interfaz (punto de entrada)
-styles.css                 Estilos
-js/scenarios.js            Escenarios (incluye "cohete") y programas de ejemplo
+index.html                 Interfaz estilo VS Code (punto de entrada)
+styles.css                 Estilos (tema Dark Modern)
+js/app.js                  Explorador, pestañas, terminal, problemas, editor de obstáculos y registro de pruebas
+js/editor.js               Editor Monaco: autocompletado, ayudas, firma y avisos SPIKE (con respaldo sin internet)
+js/spike-api.js            Catálogo de la API SPIKE admitida (alimenta el autocompletado y la Referencia)
+js/robot-builder.js        Visor 3D de armado del robot (three.js)
 js/python-engine.js        Intérprete: Pyodide + módulos SPIKE simulados, sensores, tiempo y límites
 js/physics.js              Animación, estado visual y réplica JS de los sensores (lecturas en vivo)
-js/renderer.js             Vista 2D: mesa, robot SPIKE, sensores, piezas y editor
-js/simulator-core.js       Modelo de mapa y estado heredado del Challenge #4 (modo Rúbrica AST)
-js/app.js                  Editor, controles, editor de obstáculos y registro de pruebas
+js/renderer.js             Vista 2D: mesa, robot SPIKE, sensores, piezas y editor de obstáculos
+js/scenarios.js            Escenario "cohete", programas de prueba y escenarios del Challenge #4
+js/simulator-core.js       Modelo de mapa y estado heredado del Challenge #4
 ejemplos/                  Misión inicial y optimizada
 tests/verify_simulator.mjs Pruebas automáticas (Challenge #4 y #5)
 Documentación/             Enunciados, contexto del Challenge #4 e informe
 ```
 
-## 7. Funciones conservadas del Challenge #4
+Dependencias externas (CDN, requieren internet la primera vez): Pyodide 0.26.4, Monaco Editor 0.52.2 y three.js 0.160.0.
 
-Siguen disponibles:
+## 7. Qué pasó con el Challenge #4
 
-- Los escenarios de cuadrícula (Oficial 5×5, Escombros, Modular y Personalizado).
-- El modo **Rúbrica AST** con los 7 casos oficiales, en la pestaña *Pruebas Challenge #4*.
-- La teleoperación con WASD.
-- El modo de pantalla completa.
-
-Las pruebas automáticas siguen verificando esos casos.
+La interfaz del Challenge #5 ya no muestra los escenarios de cuadrícula, el modo Rúbrica AST ni la teleoperación WASD. Su código **se conserva** en el motor (`simulator-core.js`, validador AST en `python-engine.js`, escenarios en `scenarios.js`). Las pruebas automáticas siguen verificando los 7 casos oficiales y los programas del Challenge #4, como evidencia de los elementos reutilizados.

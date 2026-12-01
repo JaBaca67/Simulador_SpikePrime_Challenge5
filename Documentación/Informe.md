@@ -25,7 +25,7 @@ El primer commit del repositorio (`51be69c`) es una copia exacta del simulador d
 | **Modelo del mapa** (`SCENARIOS`, filas × columnas, obstáculos) | Coordenadas fila/columna con celdas de 200 mm, lista de obstáculos y punto de salida. | Escenario `cohete` de 1600 × 1000 mm. Las posiciones **admiten decimales**, por lo que los obstáculos se mueven en pasos de 20 mm. Se agregaron marcas de color, piezas del cohete y plataforma. |
 | **Estado del robot y registro de acciones** (`_push_step`, bitácora, fotogramas) | Cada orden genera un paso con línea, acción, resultado y fotogramas para animarlo. | Cada paso guarda además el tiempo simulado, la posición en mm y las lecturas de los sensores, que se muestran en vivo. |
 | **Validación de instrucciones** (`_explicar_error`, rechazo de la API simplificada) | Mensajes de error con número de línea; rechazo de `mover()` y del resto de la API simplificada. | Rechazo de **cualquier llamada SPIKE no documentada**, por ejemplo `motor_pair.volar`, y de módulos inexistentes. Se agregaron límites de 200 000 líneas y 300 s simulados para los ciclos. |
-| **Interfaz** (editor con números de línea, resaltado de la línea activa, animación, Paso/Reiniciar) | Editor, barra de ejecución, bitácora, modo de pantalla completa y casos del Challenge #4. | Botón **Detener**, panel de sensores, editor de obstáculos, robot SPIKE dibujado con sus puertos y pestaña **Pruebas C#5**. |
+| **Interfaz** (editor con números de línea, resaltado de la línea activa, animación, Paso/Reiniciar) | La idea de resaltar la línea que se ejecuta mientras el robot se mueve, la bitácora y los botones Paso/Reiniciar. | Rediseño al estilo **Visual Studio Code**: editor Monaco con autocompletado y ayudas de la API SPIKE en español, explorador de archivos, panel de problemas y terminal. Además: botón **Detener**, lecturas de sensores en vivo, editor de obstáculos, **visor 3D del armado del robot** y registro de pruebas. Los controles propios del Challenge #4 (cuadrícula, Rúbrica AST, WASD) se quitaron de la interfaz, pero su código y sus pruebas se conservan. |
 
 ## 3. IA utilizada
 
@@ -63,20 +63,20 @@ _[El equipo debe explicar aquí, con sus palabras, por qué el ajuste funciona y
 
 Todas las pruebas se pueden repetir:
 
-- con las plantillas del simulador (grupo *Challenge #5 · Cohete*), o
+- con los archivos del explorador del simulador (grupo *PRUEBAS DEL ENUNCIADO*), o
 - con `node tests/verify_simulator.mjs`, que ejecuta el mismo intérprete en CPython.
 
 ### 5.1 Pruebas solicitadas en el enunciado
 
 | Prueba | Cómo se hizo | Resultado observado |
 |---|---|---|
-| Reconocimiento de una marca de color | Plantilla *Prueba 1*: avanzar hasta `color.YELLOW`. | Lee `color.BLUE` (3) en la salida y se detiene sobre la marca amarilla, con lectura `color.YELLOW` (7). |
-| Reacción al contacto | Plantilla *Prueba 2*: avanzar hasta `force_sensor.pressed(port.F)` y retroceder. | `pressed = True` con 35–40 dN al tocar la sección. El robot se detiene sin atravesarla y retrocede; al separarse, `pressed = False`. |
+| Reconocimiento de una marca de color | `prueba_1_color.py`: avanzar hasta `color.YELLOW`. | Lee `color.BLUE` (3) en la salida y se detiene sobre la marca amarilla, con lectura `color.YELLOW` (7). |
+| Reacción al contacto | `prueba_2_contacto.py`: avanzar hasta `force_sensor.pressed(port.F)` y retroceder. | `pressed = True` con 35–40 dN al tocar la sección. El robot se detiene sin atravesarla y retrocede; al separarse, `pressed = False`. |
 | Detección de un obstáculo agregado | `distance_sensor.distance(port.D)` desde la salida, sin piezas en la mesa. | Sin obstáculo: **-1**. Con un obstáculo agregado en (900, 500) mm: **648 mm**. |
-| Mover el obstáculo y repetir el mismo programa | El mismo programa, con el obstáculo arrastrado a (700, 500) mm. | La lectura cambia a **448 mm**. El panel también se actualiza en vivo mientras se arrastra. Con la *Prueba 3* (fila 2): obstáculo en (900, 300) mm → lectura inicial **648 mm**; movido a (1200, 300) mm → **948 mm**. En ambos casos el robot frena antes del contacto (a 149 y 146 mm). |
+| Mover el obstáculo y repetir el mismo programa | El mismo programa, con el obstáculo arrastrado a (700, 500) mm. | La lectura cambia a **448 mm**. El panel también se actualiza en vivo mientras se arrastra. Con `prueba_3_distancia.py` (fila 2): obstáculo en (900, 300) mm → lectura inicial **648 mm**; movido a (1200, 300) mm → **948 mm**. En ambos casos el robot frena antes del contacto (a 149 y 146 mm). |
 | Obstáculo sólido | `move_for_degrees` largo contra un obstáculo. | El robot se detiene frente a él, registra **1 contacto**, el sensor de fuerza queda presionado y el programa continúa. |
-| Instrucción no compatible | Plantilla *Prueba 4*: `motor_pair.volar(PAR)`. | *Error en la línea 10: "motor_pair.volar no está admitida por el simulador"*. También se rechaza `import camara`. |
-| Control de ciclos prolongados | Plantilla *Prueba 5*: `while True` sin salida, y un `while True` con `sleep_ms`. | El primero se corta por el límite de **200 000 líneas** y el segundo por el de **300 s simulados**; ambos indican la línea. |
+| Instrucción no compatible | `prueba_4_no_admitida.py`: `motor_pair.volar(PAR)`. | *Error en la línea 10: "motor_pair.volar no está admitida por el simulador"*. También se rechaza `import camara`. |
+| Control de ciclos prolongados | `prueba_5_ciclo.py`: `while True` sin salida, y un `while True` con `sleep_ms`. | El primero se corta por el límite de **200 000 líneas** y el segundo por el de **300 s simulados**; ambos indican la línea. |
 
 ### 5.2 Versión inicial frente a optimizada (mismo escenario)
 
@@ -113,11 +113,11 @@ La versión optimizada falla de forma más segura: no agota el tiempo y no acumu
 - **Código fuente y ejecución:** ver `README.md` (instrucciones y lista de llamadas admitidas).
 - **Programas de la misión:** `ejemplos/mision_inicial.py` y `ejemplos/mision_optimizada.py`.
 - **Pruebas automáticas:** `node tests/verify_simulator.mjs`.
-- **Tabla exportable:** pestaña *Pruebas C#5* → *Exportar CSV*.
+- **Tabla exportable:** panel *PRUEBAS C#5* → *Exportar CSV*.
 - **Video de demostración** _[pendiente de grabar por el equipo]_. Guion sugerido, de unos 3 minutos:
-  1. Abrir el simulador y mostrar la mesa, los puertos del robot y el panel de sensores.
+  1. Abrir el simulador y mostrar la mesa, el panel de sensores y el **visor 3D de armado** (ícono de robot), recorriendo los pasos de los sensores D, E y F.
   2. Agregar un obstáculo, arrastrarlo y mostrar cómo cambia la distancia (D). Eliminarlo con clic derecho.
-  3. Cargar las pruebas 1, 2 y 3 y mostrar la reacción de cada sensor.
-  4. Cargar la *Prueba 4* y mostrar el error con número de línea.
+  3. Abrir `prueba_1_color.py`, `prueba_2_contacto.py` y `prueba_3_distancia.py` y mostrar la reacción de cada sensor. Mostrar también el autocompletado escribiendo `force_sensor.`.
+  4. Abrir `prueba_4_no_admitida.py`: el aviso aparece en PROBLEMAS antes de ejecutar y, al ejecutar, el error con su línea.
   5. Ejecutar la misión inicial y luego la optimizada; usar Detener en una de ellas.
-  6. Abrir *Pruebas C#5*, pulsar *Comparar inicial vs optimizada* y exportar el CSV.
+  6. Abrir el panel *PRUEBAS C#5*, pulsar *Comparar inicial vs optimizada* y exportar el CSV.

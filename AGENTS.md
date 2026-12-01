@@ -17,7 +17,10 @@ Entrega: **1 de diciembre de 2026** · 40 puntos.
 - `js/renderer.js`: vista 2D.
 - `js/python-engine.js`: intérprete Python (Pyodide) y módulos SPIKE simulados. Ya existen `from spike import ...` (clásico) y la API App 3 (`hub`, `motor`, `motor_pair`, `runloop`, `distance_sensor`, `color_sensor`).
 - `js/scenarios.js`: escenarios y programas de ejemplo.
-- `js/app.js`: UI, editor y controles.
+- `js/app.js`: UI estilo VS Code (explorador, pestañas, terminal, problemas, editor de obstáculos, registro de pruebas).
+- `js/editor.js`: editor Monaco (CDN) con autocompletado/hover/firma/avisos SPIKE; respaldo <textarea> sin internet.
+- `js/spike-api.js`: catálogo de la API admitida (autocompletado y Referencia). Hay prueba que verifica que cada entrada existe en el intérprete.
+- `js/robot-builder.js`: visor 3D de armado (three.js vía import map, módulo ES cargado con import()).
 
 ## Estado (2026-11-30)
 Implementado y probado (`node tests/verify_simulator.mjs`): requisitos 1 a 6 y los entregables README.md, ejemplos/ e Informe.md.

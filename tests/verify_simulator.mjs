@@ -294,6 +294,23 @@ console.log('\n=== Challenge #5 · Sensores, escenario configurable, intérprete
     console.log('PASS Paridad de sensores JS (lectura en vivo) = Python (ejecución)');
   }
 
+  // Catálogo del editor (autocompletado/referencia) = funciones reales del intérprete
+  {
+    const { SPIKE_API } = require('../js/spike-api.js');
+    const checks = [];
+    for (const [mod, spec] of Object.entries(SPIKE_API)) {
+      for (const name of Object.keys(spec.members)) {
+        const owner = ['port', 'light_matrix', 'motion_sensor', 'sound'].includes(mod) ? `hub.${mod}` : mod;
+        checks.push(`print("${mod}.${name}", hasattr(${owner}, "${name}"))`);
+      }
+    }
+    const prog = `import hub, motor, motor_pair, runloop, color, color_sensor, distance_sensor, force_sensor\n${checks.join('\n')}\n`;
+    const res = runPythonLab(prog, base);
+    const missing = res.stdout.split('\n').filter((l) => l.endsWith('False'));
+    assert.deepEqual(missing, [], `Funciones documentadas que no existen en el intérprete: ${missing.join(', ')}`);
+    console.log(`PASS Catálogo del editor: ${checks.length} llamadas documentadas existen en el intérprete`);
+  }
+
   // Obstáculo sólido: el robot se detiene, registra el contacto y el programa continúa
   {
     const res = runPythonLab(app3([
