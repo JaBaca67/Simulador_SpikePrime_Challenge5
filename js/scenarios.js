@@ -64,6 +64,41 @@
       ],
       locked: false
     },
+    // Challenge #5 · Mesa de 1600 × 1000 mm (8 × 5 celdas de 200 mm).
+    // Las posiciones son [fila, columna] y admiten decimales (centro de celda = entero).
+    cohete: {
+      id: 'cohete',
+      name: 'Challenge #5 · Ensamblaje autónomo del cohete',
+      shortName: 'Cohete C#5',
+      description: 'Lleva la sección a la plataforma verde y coloca la punta encima. Arrastra, agrega o elimina obstáculos antes de ejecutar.',
+      challenge5: true,
+      rows: 5,
+      cols: 8,
+      start: [3, 1],
+      energy: 99,
+      unlimitedEnergy: true,
+      sonarSeesWalls: false,
+      floorColor: 'white',
+      obstacleHalf: 0.4,
+      modulePos: [3, 3],
+      deliveryPos: [3, 7],
+      obstacles: [
+        [3, 5]
+      ],
+      components: [
+        { id: 'seccion', label: 'sección', row: 3, col: 3 },
+        { id: 'punta', label: 'punta', row: 5, col: 7 }
+      ],
+      pad: { row: 3, col: 7 },
+      marks: [
+        { row: 3, col: 1, w: 1, h: 1, color: 'blue', label: 'SALIDA' },
+        { row: 3, col: 3, w: 0.8, h: 0.8, color: 'yellow', label: 'SECCIÓN' },
+        { row: 5, col: 7, w: 0.8, h: 0.8, color: 'red', label: 'PUNTA' },
+        { row: 3, col: 7, w: 1, h: 1, color: 'green', label: 'PLATAFORMA' }
+      ],
+      locked: false,
+      obstacleEditor: true
+    },
     personalizado: {
       id: 'personalizado',
       name: 'Personalizado (Editable 5×5)',

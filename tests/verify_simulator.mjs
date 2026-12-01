@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -20,7 +21,8 @@ function runPythonLab(code, scenario) {
   const script = `${PyEngine.PYTHON_LAB_RUNNER_CODE}\nprint(ejecutar_codigo_laboratorio(${JSON.stringify(code)}, ${JSON.stringify(JSON.stringify(scenario))}))`;
   const stdout = execFileSync('python', ['-'], {
     input: script,
-    encoding: 'utf8'
+    encoding: 'utf8',
+    maxBuffer: 1 << 28
   });
   return JSON.parse(stdout.trim());
 }
@@ -223,5 +225,109 @@ console.log('\n=== Verificando que Python 3 Real solo acepta la API real de SPIK
   }
 }
 console.log('PASS API simplificada rechazada en Python 3 Real (solo vale en Rúbrica AST)');
+
+console.log('\n=== Challenge #5 · Sensores, escenario configurable, intérprete y misión ===');
+{
+  const base = SCENARIOS.cohete;
+  const conObstaculos = (obstacles) => ({ ...JSON.parse(JSON.stringify(base)), obstacles });
+  const HEAD = 'from hub import port\nimport motor, motor_pair, runloop, color, color_sensor, distance_sensor, force_sensor\n';
+  const app3 = (body) => `${HEAD}async def main():\n    motor_pair.pair(motor_pair.PAIR_1, port.A, port.B)\n${body.split('\n').map((l) => `    ${l}`).join('\n')}\nrunloop.run(main())\n`;
+
+  // Color: la zona de salida es azul; al tocar la sección el sensor ve la marca amarilla
+  {
+    const res = runPythonLab(app3([
+      'print("salida", color_sensor.color(port.E))',
+      'motor_pair.move(motor_pair.PAIR_1, 0, velocity=200)',
+      'while not force_sensor.pressed(port.F):',
+      '    await runloop.sleep_ms(10)',
+      'motor_pair.stop(motor_pair.PAIR_1)',
+      'print("seccion", color_sensor.color(port.E), color.YELLOW)'
+    ].join('\n')), base);
+    assert.equal(res.finalState.missionStatus, 'incompleta', res.finalState.errorDetail);
+    assert.match(res.stdout, /salida 3\b/);
+    assert.match(res.stdout, /seccion 7 7/);
+    console.log('PASS Color: salida = color.BLUE (3), marca de la sección = color.YELLOW (7)');
+  }
+
+  // Fuerza: avanzar hasta tocar la sección; el robot se detiene frente a la pieza
+  {
+    const res = runPythonLab(app3([
+      'motor_pair.move(motor_pair.PAIR_1, 0, velocity=300)',
+      'while not force_sensor.pressed(port.F):',
+      '    await runloop.sleep_ms(10)',
+      'motor_pair.stop(motor_pair.PAIR_1)',
+      'print("fuerza", force_sensor.force(port.F), force_sensor.pressed(port.F))'
+    ].join('\n')), base);
+    assert.match(res.stdout, /fuerza (\d+) True/);
+    const f = Number(res.stdout.match(/fuerza (\d+)/)[1]);
+    assert.ok(f >= 30 && f <= 100, `fuerza en decinewtons: ${f}`);
+    assert.ok(res.finalState.x < 3 - 0.15, 'el robot no atraviesa la sección');
+    assert.equal(res.finalState.contacts, 0, 'tocar una pieza no cuenta como contacto con obstáculo');
+    console.log(`PASS Fuerza: pressed() = True al tocar la sección (${f} dN) y el robot se detiene`);
+  }
+
+  // Ultrasónico: -1 sin obstáculo; mide al agregarlo; la lectura cambia al moverlo
+  {
+    const prog = app3('print("d", distance_sensor.distance(port.D))');
+    const sinObs = runPythonLab(prog, { ...conObstaculos([]), components: [] });
+    const obsLejos = runPythonLab(prog, { ...conObstaculos([[3, 5]]), components: [] });
+    const obsCerca = runPythonLab(prog, { ...conObstaculos([[3, 4]]), components: [] });
+    const lect = (r) => Number(r.stdout.match(/d (-?\d+)/)[1]);
+    assert.equal(lect(sinObs), -1, 'sin obstáculo al frente devuelve -1');
+    assert.equal(lect(obsLejos), 648, 'obstáculo en (3,5): 4.6 - 1.36 celdas = 648 mm');
+    assert.equal(lect(obsCerca), 448, 'obstáculo movido a (3,4): 448 mm');
+    console.log(`PASS Ultrasónico: sin obstáculo -1 · agregado ${lect(obsLejos)} mm · movido ${lect(obsCerca)} mm`);
+  }
+
+  // Obstáculo sólido: el robot se detiene, registra el contacto y el programa continúa
+  {
+    const res = runPythonLab(app3([
+      'await motor_pair.move_for_degrees(motor_pair.PAIR_1, 3000, 0, velocity=400)',
+      'print("sigue", force_sensor.pressed(port.F))'
+    ].join('\n')), { ...conObstaculos([[3, 4]]), components: [] });
+    assert.equal(res.finalState.contacts, 1);
+    assert.ok(res.finalState.x < 4 - 0.4, 'no atraviesa el obstáculo');
+    assert.match(res.stdout, /sigue True/);
+    assert.notEqual(res.finalState.missionStatus, 'error');
+    console.log('PASS Obstáculo sólido: contacto registrado, sensor de fuerza presionado, sin atravesarlo');
+  }
+
+  // Instrucción no admitida: error claro con número de línea
+  {
+    const res = runPythonLab(app3('motor_pair.volar(motor_pair.PAIR_1)'), base);
+    assert.equal(res.finalState.missionStatus, 'error');
+    assert.equal(res.finalState.errorLine, 5);
+    assert.match(res.finalState.errorDetail, /motor_pair\.volar no está admitida/);
+    const imp = runPythonLab('import camara\n', base);
+    assert.match(imp.finalState.errorDetail, /módulo 'camara' no está disponible/);
+    console.log('PASS Instrucción no admitida: línea 5 + mensaje claro; módulo inexistente rechazado');
+  }
+
+  // Control de ciclos prolongados
+  {
+    const sinFin = runPythonLab('x = 0\nwhile True:\n    x += 1\n', base);
+    assert.equal(sinFin.finalState.missionStatus, 'error');
+    assert.match(sinFin.finalState.errorDetail, /Límite de ejecución/);
+    assert.ok([2, 3].includes(sinFin.finalState.errorLine));
+    const espera = runPythonLab(app3('while True:\n    await runloop.sleep_ms(100)'), base);
+    assert.match(espera.finalState.errorDetail, /Límite de tiempo simulado/);
+    console.log('PASS Ciclos: límite de líneas ejecutadas y límite de tiempo simulado con línea de error');
+  }
+
+  // Misión: versión inicial y optimizada en el mismo escenario
+  {
+    const ini = runPythonLab(readFileSync(new URL('../ejemplos/mision_inicial.py', import.meta.url), 'utf8'), base);
+    const opt = runPythonLab(readFileSync(new URL('../ejemplos/mision_optimizada.py', import.meta.url), 'utf8'), base);
+    for (const [nombre, r] of [['inicial', ini], ['optimizada', opt]]) {
+      assert.equal(r.finalState.missionStatus, 'completada', `${nombre}: ${r.finalState.summaryDetail}`);
+      assert.deepEqual(r.finalState.metrics.operationLabels, ['Sección integrada', 'Punta colocada']);
+      assert.equal(r.finalState.metrics.contacts, 0);
+    }
+    assert.ok(opt.finalState.metrics.simTimeS < ini.finalState.metrics.simTimeS, 'la optimizada es más rápida');
+    assert.ok(opt.finalState.metrics.alignMmTotal < ini.finalState.metrics.alignMmTotal, 'la optimizada alinea mejor');
+    const m = (r) => `${r.finalState.metrics.simTimeS} s, desvío ${r.finalState.metrics.alignMmTotal} mm`;
+    console.log(`PASS Misión 2/2 · inicial ${m(ini)} · optimizada ${m(opt)}`);
+  }
+}
 
 console.log('\nTodas las verificaciones pasaron correctamente.');

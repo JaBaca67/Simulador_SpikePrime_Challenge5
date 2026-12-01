@@ -16,7 +16,10 @@
       start: [...scenario.start],
       modulePos: [...scenario.modulePos],
       deliveryPos: [...scenario.deliveryPos],
-      obstacles: scenario.obstacles.map((obs) => [obs[0], obs[1]])
+      obstacles: scenario.obstacles.map((obs) => [obs[0], obs[1]]),
+      components: (scenario.components || []).map((c) => ({ ...c })),
+      marks: (scenario.marks || []).map((m) => ({ ...m })),
+      pad: scenario.pad ? { ...scenario.pad } : null
     };
   }
 
