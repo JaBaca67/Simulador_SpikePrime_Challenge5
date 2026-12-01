@@ -137,6 +137,7 @@ import contextlib
 # Límites de ejecución (Challenge #5: control de ciclos prolongados)
 MAX_LAB_STEPS = 1500
 MAX_TRACE_LINES = 200000
+MAX_LINE_TRACE = 40000
 MAX_SIM_TIME_S = 300.0
 
 CELL_SIZE_CM = 20.0
@@ -270,6 +271,10 @@ def ejecutar_codigo_laboratorio(codigo: str, scenario_json: str) -> str:
     cont = {"rec": None, "vl": 0.0, "vr": 0.0, "t0": 0.0, "x0": 0.0, "y0": 0.0, "a0": 0.0}
     limits = {"tripped": None}
     trace = {"count": 0, "line": 1}
+    # Seguimiento línea a línea para la reproducción didáctica en el editor:
+    # cada entrada es [línea, tiempo_ms, pila (o 0 si no cambió), variables (o 0 si no cambiaron)].
+    line_trace = []
+    trace_last = {"stack": None, "vars": None}
 
     # Active hub port configuration (realistic SPIKE Prime ports A..F)
     ports_cfg = {
@@ -1474,10 +1479,58 @@ def ejecutar_codigo_laboratorio(codigo: str, scenario_json: str) -> str:
             return None
         return _local_tracer
 
+    def _trace_vars(frame):
+        out = {}
+        try:
+            items = list(frame.f_locals.items())
+        except Exception:
+            return out
+        for k, v in items:
+            if k.startswith("_") or len(out) >= 12:
+                continue
+            if v is None or isinstance(v, bool):
+                out[k] = repr(v)
+            elif isinstance(v, int):
+                out[k] = str(v)
+            elif isinstance(v, float):
+                out[k] = f"{v:.4g}"
+            elif isinstance(v, str):
+                out[k] = repr(v[:28])
+            elif isinstance(v, (list, tuple)) and len(v) <= 6 and all(isinstance(x, (int, float, str)) for x in v):
+                out[k] = repr(v)[:48]
+        return out
+
+    def _trace_record(frame):
+        # Pila de llamadas: la función actual y, para las que la llamaron, la línea desde donde lo hicieron
+        # (por ejemplo "main@69 › girar_izquierda").
+        names = []
+        fr = frame
+        while fr is not None and len(names) < 8:
+            if fr.f_code.co_filename == "<laboratorio>":
+                n = fr.f_code.co_name
+                n = "módulo" if n == "<module>" else ("lambda" if n == "<lambda>" else n)
+                names.append(n if not names else n + "@" + str(fr.f_lineno))
+            fr = fr.f_back
+        if len(names) > 1 and names[-1].startswith("módulo"):
+            names.pop()
+        stack = " › ".join(reversed(names))
+        entry = [frame.f_lineno, int(state["simTimeMs"]), 0, 0]
+        if stack != trace_last["stack"]:
+            trace_last["stack"] = stack
+            entry[2] = stack
+        if not frame.f_code.co_name.startswith("<") or frame.f_code.co_name == "<module>":
+            vs = _trace_vars(frame)
+            if vs != trace_last["vars"]:
+                trace_last["vars"] = vs
+                entry[3] = vs
+        line_trace.append(entry)
+
     def _local_tracer(frame, event, arg):
         if event == "line":
             trace["line"] = frame.f_lineno
             trace["count"] += 1
+            if len(line_trace) < MAX_LINE_TRACE:
+                _trace_record(frame)
             if trace["count"] > MAX_TRACE_LINES and not limits["tripped"]:
                 limits["tripped"] = (f"Límite de ejecución alcanzado ({MAX_TRACE_LINES} líneas ejecutadas). "
                                      "Posible ciclo infinito: agrega una condición de salida o un runloop.sleep_ms().")
@@ -1521,9 +1574,22 @@ def ejecutar_codigo_laboratorio(codigo: str, scenario_json: str) -> str:
             "steps": steps,
             "finalState": state,
             "stdout": stdout_text,
+            "lineTrace": line_trace,
+            "printEvents": print_events,
+            "lineTraceTruncated": trace["count"] > len(line_trace),
+            "endTimeMs": int(state["simTimeMs"]),
         })
 
-    stdout_buf = io.StringIO()
+    print_events = []
+
+    class _SalidaConLinea(io.StringIO):
+        # Guarda en qué entrada del seguimiento ocurrió cada print, para mostrarlo en su momento.
+        def write(self, s):
+            if s:
+                print_events.append([len(line_trace) - 1, s])
+            return super().write(s)
+
+    stdout_buf = _SalidaConLinea()
     try:
         compiled = compile(codigo, "<laboratorio>", "exec")
     except SyntaxError as exc:

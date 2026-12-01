@@ -359,6 +359,23 @@ console.log('\n=== Challenge #5 · Sensores, escenario configurable, intérprete
     assert.ok(opt.finalState.metrics.alignMmTotal < ini.finalState.metrics.alignMmTotal, 'la optimizada alinea mejor');
     const m = (r) => `${r.finalState.metrics.simTimeS} s, desvío ${r.finalState.metrics.alignMmTotal} mm`;
     console.log(`PASS Misión 2/2 · inicial ${m(ini)} · optimizada ${m(opt)}`);
+
+    // Seguimiento línea a línea: tiempos crecientes, pila con main, variables y print sincronizados
+    const tr = ini.lineTrace;
+    assert.ok(tr.length > 50 && !ini.lineTraceTruncated, 'hay seguimiento completo');
+    for (let i = 1; i < tr.length; i += 1) assert.ok(tr[i][1] >= tr[i - 1][1], 'el tiempo no retrocede');
+    assert.ok(tr.some((e) => typeof e[2] === 'string' && e[2].startsWith('main')), 'registra que se ejecuta dentro de main');
+    assert.ok(tr.some((e) => e[3] && Object.keys(e[3]).length > 0), 'registra variables');
+    assert.equal(tr[tr.length - 1][1] <= ini.endTimeMs, true);
+    const lastFrame = ini.steps.at(-1).frames.at(-1).t;
+    assert.ok(Math.abs(ini.endTimeMs - lastFrame) < 50, 'el final del seguimiento coincide con el último cuadro');
+    const prog = app3('x = 3\nprint("hola", x)\nawait runloop.sleep_ms(200)\nprint("fin")');
+    const pr = runPythonLab(prog, base);
+    assert.equal(pr.printEvents.length >= 2, true);
+    const lineOf = (k) => pr.lineTrace[pr.printEvents[k][0]][0];
+    assert.ok(lineOf(0) < lineOf(pr.printEvents.length - 1), 'cada print se asocia con su línea');
+    assert.equal(pr.lineTrace[pr.printEvents[pr.printEvents.length - 1][0]][1], 200, 'el último print ocurre a los 200 ms');
+    console.log(`PASS Seguimiento línea a línea: ${tr.length} líneas con tiempo, pila y variables; print sincronizado`);
   }
 }
 

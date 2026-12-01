@@ -301,8 +301,44 @@
     }
 
     // ---------------------------------------------------------------- resaltado de ejecución
-    setActiveLine(line) {
-      this._setRunDecoration(line, 'line-active', 'glyph-active');
+    // opts.trail: líneas ejecutadas justo antes (estela); opts.inline: valores a mostrar al final de la línea
+    setActiveLine(line, opts = {}) {
+      if (this.kind !== 'monaco') return;
+      if (!line) {
+        this.decorations = this.editor.deltaDecorations(this.decorations, []);
+        return;
+      }
+      const model = this.editor.getModel();
+      const max = model ? model.getLineCount() : line;
+      const deco = [];
+      (opts.trail || []).forEach((ln, i) => {
+        if (ln && ln !== line && ln <= max) {
+          deco.push({
+            range: new this.monaco.Range(ln, 1, ln, 1),
+            options: { isWholeLine: true, className: i === 0 ? 'line-trail-1' : 'line-trail-2' }
+          });
+        }
+      });
+      (opts.callers || []).forEach((ln) => {
+        if (ln && ln !== line && ln <= max) {
+          deco.push({
+            range: new this.monaco.Range(ln, 1, ln, 1),
+            options: { isWholeLine: true, className: 'line-caller', glyphMarginClassName: 'glyph-caller', glyphMarginHoverMessage: { value: 'Esta línea llamó a la función que se está ejecutando' } }
+          });
+        }
+      });
+      const active = { isWholeLine: true, className: 'line-active', glyphMarginClassName: 'glyph-active' };
+      if (opts.inline) {
+        active.after = { content: `   ${opts.inline}`, inlineClassName: 'inline-values' };
+      }
+      deco.push({ range: new this.monaco.Range(line, 1, line, model ? model.getLineMaxColumn(Math.min(line, max)) : 1), options: active });
+      this.decorations = this.editor.deltaDecorations(this.decorations, deco);
+      this.editor.revealLineInCenterIfOutsideViewport(line, 1);
+    }
+
+    setReadOnly(on) {
+      if (this.kind === 'monaco') this.editor.updateOptions({ readOnly: on, readOnlyMessage: { value: 'Detén la ejecución para editar el código.' } });
+      else if (this.textarea) this.textarea.readOnly = on;
     }
 
     setErrorLine(line, message) {

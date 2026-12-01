@@ -125,6 +125,9 @@ code, pre, .mono { font-family: var(--font-mono); font-variant-ligatures: none; 
 .cmd-stop:not(:disabled) { color: #ff8a7a; }
 .cmd-stop:not(:disabled):hover { background: #5a1d1d; color: #fff; }
 
+.cmd-toggle { color: var(--fg-dim); }
+.cmd-toggle.is-on { color: var(--spike); background: rgba(255, 213, 0, 0.1); }
+.cmd-toggle.is-on:hover:not(:disabled) { color: var(--spike); background: rgba(255, 213, 0, 0.18); }
 .cmd-speed { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 8px; color: var(--fg-dim); font-size: 12px; border-left: 1px solid var(--border-hi); margin-left: 4px; }
 .cmd-speed select { background: var(--bg-input); border: 1px solid var(--border-hi); border-radius: 3px; padding: 3px 4px; }
 
@@ -247,7 +250,39 @@ code, pre, .mono { font-family: var(--font-mono); font-variant-ligatures: none; 
 .editor-group { grid-area: editor; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg-editor); }
 .sash-work { grid-area: vsash; }
 
-.tabs { display: flex; height: 35px; background: var(--bg-side); border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; flex-shrink: 0; scrollbar-width: thin; }
+/* Pestañas: sin barra nativa (tapaba los nombres). Se desplazan con la rueda del mouse;
+   una guía de 3 px aparece al pasar el cursor y un degradado indica que hay más pestañas. */
+.tabs-wrap { position: relative; flex-shrink: 0; background: var(--bg-side); border-bottom: 1px solid var(--border); }
+.tabs { display: flex; height: 35px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-behavior: smooth; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs-thumb {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(121, 121, 121, 0.55);
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.tabs-wrap:hover .tabs-thumb { opacity: 1; }
+.tabs-wrap::before,
+.tabs-wrap::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 22px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+  z-index: 1;
+}
+.tabs-wrap::before { left: 0; background: linear-gradient(90deg, rgba(0, 0, 0, 0.55), transparent); }
+.tabs-wrap::after { right: 0; background: linear-gradient(270deg, rgba(0, 0, 0, 0.55), transparent); }
+.tabs-wrap.has-left::before,
+.tabs-wrap.has-right::after { opacity: 1; }
 .tab {
   display: inline-flex;
   align-items: center;
@@ -295,6 +330,11 @@ code, pre, .mono { font-family: var(--font-mono); font-variant-ligatures: none; 
 .monaco-editor .line-active { background: rgba(255, 213, 0, 0.13); border-left: 2px solid var(--spike); }
 .monaco-editor .line-error { background: rgba(241, 76, 76, 0.18); border-left: 2px solid var(--err); }
 .monaco-editor .glyph-active::before { content: "▶"; color: var(--spike); font-size: 11px; padding-left: 4px; }
+.monaco-editor .line-trail-1 { background: rgba(255, 213, 0, 0.06); border-left: 2px solid rgba(255, 213, 0, 0.45); }
+.monaco-editor .line-trail-2 { background: rgba(255, 213, 0, 0.03); border-left: 2px solid rgba(255, 213, 0, 0.22); }
+.monaco-editor .line-caller { background: rgba(55, 148, 255, 0.1); border-left: 2px solid rgba(55, 148, 255, 0.75); }
+.monaco-editor .glyph-caller::before { content: "↳"; color: #3794ff; font-size: 12px; padding-left: 4px; }
+.monaco-editor .inline-values { color: #c5a332 !important; font-style: italic; opacity: 0.9; }
 .monaco-editor .glyph-error::before { content: "●"; color: var(--err); font-size: 12px; padding-left: 4px; }
 
 /* ============ Visor de armado 3D ============ */
@@ -583,4 +623,99 @@ code, pre, .mono { font-family: var(--font-mono); font-variant-ligatures: none; 
   .workbench { grid-template-columns: 48px 0 0 minmax(0, 1fr); }
   .sidebar, #sash-sidebar { display: none; }
   .sensor-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ============ Seguimiento de ejecución (bajo el editor) ============ */
+.exec-bar {
+  flex-shrink: 0;
+  max-height: 34%;
+  overflow: auto;
+  padding: 6px 12px 8px;
+  background: #1a1a1a;
+  border-top: 1px solid var(--border-hi);
+  box-shadow: inset 0 2px 0 rgba(255, 213, 0, 0.35);
+  font-size: 12px;
+}
+.exec-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.exec-badge { font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; padding: 2px 7px; border-radius: 3px; background: #3a3d41; color: var(--fg-strong); white-space: nowrap; }
+.exec-badge.is-running { background: rgba(255, 213, 0, 0.16); color: var(--spike); }
+.exec-badge.is-done { background: rgba(63, 185, 80, 0.16); color: var(--ok); }
+.exec-badge.is-error { background: rgba(241, 76, 76, 0.16); color: var(--err); }
+.exec-badge.is-stopped { background: rgba(204, 167, 0, 0.16); color: var(--warn); }
+.exec-where { color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.exec-where b { color: #dcdcaa; font-family: var(--font-mono); font-weight: 500; }
+.exec-caller { color: #75b7ff; font-family: var(--font-mono); }
+.exec-caller i { font-style: normal; color: var(--fg-muted); font-family: var(--font-ui); }
+.exec-sep { color: var(--fg-muted); }
+.exec-meta, .exec-count { font-family: var(--font-mono); color: var(--fg-dim); white-space: nowrap; }
+.exec-count { margin-left: auto; color: var(--fg-muted); }
+.exec-code { display: block; margin: 5px 0 4px; padding: 4px 8px; border-left: 2px solid var(--spike); background: #111; border-radius: 0 3px 3px 0; color: #d4d4d4; font-size: 12.5px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.exec-vars { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.var-scope { font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--fg-muted); text-transform: uppercase; margin-right: 2px; }
+.var-scope:not(:first-child) { margin-left: 8px; }
+.var-chip { font-family: var(--font-mono); font-size: 12px; padding: 1px 7px; border-radius: 3px; background: #252526; border: 1px solid var(--border-hi); color: #ce9178; white-space: nowrap; }
+.var-chip b { color: #9cdcfe; font-weight: 500; }
+.var-chip.is-global { opacity: 0.6; }
+.var-chip.is-changed { border-color: var(--spike); background: rgba(255, 213, 0, 0.1); }
+.var-empty { color: var(--fg-muted); font-style: italic; }
+
+/* ============ Herramientas del simulador ============ */
+.pane-tools { display: flex; align-items: center; gap: 8px; }
+.btn-sm { padding: 2px 9px; font-size: 11.5px; letter-spacing: 0; }
+.focus-btn svg { width: 13px; height: 13px; }
+.focus-btn[aria-pressed="true"] { color: var(--spike); border-color: rgba(255, 213, 0, 0.5); }
+.canvas-viewport { position: relative; }
+.sim-outcome { display: none; }
+
+/* ============ Pantalla completa: mesa grande + código al lado ============ */
+body.is-focus { grid-template-rows: 46px minmax(0, 1fr) 0; }
+body.is-focus .statusbar { display: none; }
+body.is-focus .workbench { grid-template-columns: minmax(0, 1fr); }
+body.is-focus .activitybar,
+body.is-focus .sidebar,
+body.is-focus #sash-sidebar,
+body.is-focus .sash-h,
+body.is-focus .panel,
+body.is-focus .sim-hint,
+body.is-focus .breadcrumbs { display: none; }
+body.is-focus .work {
+  grid-template-columns: minmax(300px, 34%) 3px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 0 0;
+}
+body.is-focus .sash-work { pointer-events: none; }
+body.is-focus .sensor-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+body.is-focus .exec-bar { max-height: 42%; }
+body.is-focus .sim-outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  max-width: min(92%, 760px);
+  padding: 7px 14px;
+  background: rgba(24, 24, 24, 0.9);
+  border: 1px solid var(--border-hi);
+  border-left: 3px solid var(--fg-muted);
+  border-radius: 0 6px 6px 0;
+  font-size: 12.5px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.sim-outcome strong { color: var(--fg-strong); }
+.sim-outcome span { color: var(--fg); }
+.sim-outcome.is-success { border-left-color: var(--ok); }
+.sim-outcome.is-success strong { color: var(--ok); }
+.sim-outcome.is-error { border-left-color: var(--err); }
+.sim-outcome.is-error strong { color: var(--err); }
+.sim-outcome.is-incomplete { border-left-color: var(--warn); }
+.sim-outcome.is-incomplete strong { color: var(--warn); }
+.sim-outcome.is-running { border-left-color: var(--info); }
+.sim-outcome.is-running strong { color: var(--info); }
+@media (max-width: 1100px) {
+  body.is-focus .work { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(220px, 38vh) minmax(380px, 1fr); grid-template-areas: "editor" "sim"; }
+  body.is-focus .sensor-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cmd-toggle span { display: none; }
 }

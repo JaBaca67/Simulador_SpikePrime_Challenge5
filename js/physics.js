@@ -220,6 +220,7 @@
     }
 
     reset(scenario, state) {
+      this.timeline = null;
       this.scenario = scenario;
       this.particles = [];
       this.shockwaves = [];
@@ -578,6 +579,82 @@
       }
     }
 
+    _interpFrames(f0, f1, alpha) {
+      const interp = {
+        x: f0.x + (f1.x - f0.x) * alpha,
+        y: f0.y + (f1.y - f0.y) * alpha,
+        angle: f0.angle + normalizeAngleDiff(f1.angle, f0.angle) * alpha,
+        vx: f0.vx + (f1.vx - f0.vx) * alpha,
+        vy: f0.vy + (f1.vy - f0.vy) * alpha,
+        wheelPhase: f0.wheelPhase + (f1.wheelPhase - f0.wheelPhase) * alpha,
+        jawOpen: f0.jawOpen + (f1.jawOpen - f0.jawOpen) * alpha,
+        extension: f0.extension + (f1.extension - f0.extension) * alpha,
+        moduleState: f1.moduleState,
+        moduleX: f0.moduleX + (f1.moduleX - f0.moduleX) * alpha,
+        moduleY: f0.moduleY + (f1.moduleY - f0.moduleY) * alpha,
+        sonarCm: Math.round(f0.sonarCm + (f1.sonarCm - f0.sonarCm) * alpha),
+        gyroDeg: Math.round(f0.gyroDeg + (f1.gyroDeg - f0.gyroDeg) * alpha)
+      };
+      if (f1.comps) {
+        interp.comps = f1.comps.map((c1, k) => {
+          const c0 = (f0.comps && f0.comps[k]) || c1;
+          return [c0[0] + (c1[0] - c0[0]) * alpha, c0[1] + (c1[1] - c0[1]) * alpha, c1[2]];
+        });
+        const src = alpha < 0.5 ? f0 : f1;
+        interp.distMm = src.distMm;
+        interp.color = src.color;
+        interp.forceDn = src.forceDn;
+        interp.t = Math.round((f0.t ?? 0) + ((f1.t ?? 0) - (f0.t ?? 0)) * alpha);
+      }
+      return interp;
+    }
+
+    // ---------------------------------------------------------------- reproducción por tiempo simulado
+    // Une los cuadros de todas las acciones en una sola línea de tiempo (ms simulados).
+    // Permite que el editor siga cada línea de Python sincronizada con el robot.
+    loadTimeline(steps) {
+      const frames = [];
+      (steps || []).forEach((s) => (s.frames || []).forEach((f) => {
+        if (typeof f.t === 'number' && (!frames.length || f.t >= frames[frames.length - 1].t)) frames.push(f);
+      }));
+      this.timeline = frames.length ? frames : null;
+      return Boolean(this.timeline);
+    }
+
+    applyTime(tMs) {
+      const fr = this.timeline;
+      if (!fr) return;
+      let lo = 0;
+      let hi = fr.length - 1;
+      if (tMs <= fr[0].t) {
+        hi = 0;
+      } else {
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (fr[mid].t <= tMs) lo = mid; else hi = mid - 1;
+        }
+      }
+      const f0 = fr[hi];
+      const f1 = fr[Math.min(hi + 1, fr.length - 1)];
+      const span = f1.t - f0.t;
+      // Huecos largos = robot quieto (sleep sin motores): se mantiene el último cuadro.
+      const f = (span > 0 && span <= 60) ? this._interpFrames(f0, f1, (tMs - f0.t) / span) : { ...f0, vx: 0, vy: 0 };
+      this._applyFrame(f);
+      this.sensors.t = Math.round(tMs);
+    }
+
+    stepEffects(stepRecord) {
+      if (stepRecord.collision) {
+        this.impactCell = [stepRecord.collision.targetRow, stepRecord.collision.targetCol];
+        this.impactAlpha = 1;
+        this.spawnImpact(this.rover.x, this.rover.y, '#ef4444');
+      } else if (stepRecord.moduleAfter === 'a bordo' && stepRecord.fn === 'spike_claw') {
+        this.spawnImpact(this.rover.x, this.rover.y, '#fbbf24');
+      } else if (stepRecord.moduleAfter === 'entregado') {
+        this.spawnImpact(this.modulePosVisual.x, this.modulePosVisual.y, '#22c55e');
+      }
+    }
+
     _playTrajectoryFrames(stepRecord, spd) {
       return new Promise((resolve) => {
         const frames = stepRecord.frames;
@@ -599,33 +676,7 @@
             const f0 = frames[i0];
             const f1 = frames[i1];
 
-            const interp = {
-              x: f0.x + (f1.x - f0.x) * alpha,
-              y: f0.y + (f1.y - f0.y) * alpha,
-              angle: f0.angle + normalizeAngleDiff(f1.angle, f0.angle) * alpha,
-              vx: f0.vx + (f1.vx - f0.vx) * alpha,
-              vy: f0.vy + (f1.vy - f0.vy) * alpha,
-              wheelPhase: f0.wheelPhase + (f1.wheelPhase - f0.wheelPhase) * alpha,
-              jawOpen: f0.jawOpen + (f1.jawOpen - f0.jawOpen) * alpha,
-              extension: f0.extension + (f1.extension - f0.extension) * alpha,
-              moduleState: f1.moduleState,
-              moduleX: f0.moduleX + (f1.moduleX - f0.moduleX) * alpha,
-              moduleY: f0.moduleY + (f1.moduleY - f0.moduleY) * alpha,
-              sonarCm: Math.round(f0.sonarCm + (f1.sonarCm - f0.sonarCm) * alpha),
-              gyroDeg: Math.round(f0.gyroDeg + (f1.gyroDeg - f0.gyroDeg) * alpha)
-            };
-            if (f1.comps) {
-              interp.comps = f1.comps.map((c1, k) => {
-                const c0 = (f0.comps && f0.comps[k]) || c1;
-                return [c0[0] + (c1[0] - c0[0]) * alpha, c0[1] + (c1[1] - c0[1]) * alpha, c1[2]];
-              });
-              const src = alpha < 0.5 ? f0 : f1;
-              interp.distMm = src.distMm;
-              interp.color = src.color;
-              interp.forceDn = src.forceDn;
-              interp.t = Math.round((f0.t ?? 0) + ((f1.t ?? 0) - (f0.t ?? 0)) * alpha);
-            }
-
+            const interp = this._interpFrames(f0, f1, alpha);
             this._applyFrame(interp);
 
             if (this.abortRequested) {

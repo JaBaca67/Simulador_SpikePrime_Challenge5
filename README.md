@@ -76,11 +76,20 @@ La interfaz imita a **Visual Studio Code**: barra de actividad a la izquierda, e
    Cada pieza nueva cae a su lugar resaltada, con su cable al puerto, una explicación y un ejemplo de código. Se gira con el mouse. Es un modelo propio y simplificado con las mismas medidas que usa el simulador; para armar el robot real se enlazan las instrucciones oficiales de LEGO Education.
 5. **Referencia (ícono de libro).** Lista buscable de toda la API admitida; un clic inserta la llamada en el editor.
 6. **Ejecutar / Detener / Paso / Reiniciar** (barra de título).
-   - **Ejecutar** (`Ctrl+Enter`) corre el archivo abierto y reproduce el recorrido resaltando la línea activa con ▶.
+   - **Ejecutar** (`Ctrl+Enter`) corre el archivo abierto y reproduce el recorrido **siguiendo el código línea a línea**, sincronizado con el tiempo simulado:
+     - ▶ amarillo: la línea que se está ejecutando; las dos anteriores quedan marcadas con una estela tenue.
+     - ↳ azul: dentro de una función auxiliar, la línea de `main` que la llamó. Así se sabe en qué paso de `main` va el robot.
+     - Al final de la línea aparecen los valores de las variables que usa (por ejemplo `distancia = 371`).
+     - Bajo el editor, el panel de seguimiento muestra la pila de llamadas (`main lín. 59 › avanzar_hasta_tocar · línea 33`), el tiempo simulado, el código de la línea y las variables (locales y globales; la que acaba de cambiar se resalta).
+     - Los `print` aparecen en la terminal en el momento en que se ejecuta su línea.
+   - **Línea a línea** (interruptor): cuando está activo, la reproducción se detiene un instante en cada línea que no consume tiempo (asignaciones, `if`, `print`) para poder leerla. Los ciclos de sondeo de sensores no se detienen en cada vuelta.
    - **Detener** interrumpe la reproducción.
-   - **Paso** avanza una acción a la vez.
+   - **Paso** ejecuta el programa de a una línea: cada clic avanza a la siguiente línea; si la línea mueve el robot, el movimiento se reproduce hasta la línea siguiente. **Ejecutar** continúa sin pausas.
    - **Reiniciar** vuelve el robot a la salida **conservando los obstáculos**, para repetir la prueba con la misma configuración.
-   - **Vel.** cambia la velocidad de reproducción.
+   - **Vel.** cambia la velocidad de reproducción (también durante la ejecución).
+   - **Pantalla completa** (cabecera del simulador): mesa grande con el código y el seguimiento al lado; el resultado se muestra sobre la mesa. Se sale con **Esc** o con **Salir**. Pensado para presentar y grabar el video.
+   - Mientras se ejecuta, el editor queda en solo lectura para que las líneas resaltadas correspondan al código ejecutado.
+   - Si hay muchas pestañas abiertas, se desplazan con la rueda del mouse; un degradado indica que hay más.
 7. **Lecturas en vivo.** Seis tarjetas sobre la mesa:
    - posición en mm y rumbo;
    - tiempo simulado;

@@ -151,6 +151,10 @@
     $('outcome-detail').textContent = detail;
     $('expected-box').hidden = !S.expectedText;
     $('expected-text').textContent = S.expectedText || '';
+    // Copia del resultado sobre la mesa (visible en pantalla completa)
+    $('sim-outcome').className = `sim-outcome ${type}`;
+    $('sim-outcome-title').textContent = title;
+    $('sim-outcome-detail').textContent = detail;
   }
 
   // ---------------------------------------------------------------- explorador y pestañas
@@ -186,6 +190,9 @@
       ? ['robot', 'armado_robot.3d']
       : active ? [files.get(active).group === 'MI CÓDIGO' ? 'mi_codigo' : (files.get(active).source ? 'ejemplos' : 'pruebas'), files.get(active).name] : [];
     $('breadcrumbs').innerHTML = crumbs.map((c) => `<span>${escapeHtml(c)}</span>`).join('<span class="sep">›</span>');
+    const activeEl = $('editor-tabs').querySelector('.tab.is-active');
+    if (activeEl) activeEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    updateTabsScroll();
   }
 
   async function openFile(id) {
@@ -412,6 +419,9 @@
     S.simState = Core.createInitialState(S.scenario);
     physics.reset(S.scenario, S.simState);
     editor.setActiveLine(null);
+    editor.setReadOnly(false);
+    $('exec-bar').hidden = true;
+    requestAnimationFrame(() => editor.layout());
     renderLogTable();
     renderScenarioView();
     updateSensorPanel();
@@ -441,6 +451,10 @@
   }
 
   async function runMission(stepByStep = false) {
+    if (S.player) {
+      if (stepByStep) stepPlayer(); else continuePlayer();
+      return;
+    }
     if (S.isRunning) return;
     const file = currentFile();
     if (!file) {
@@ -448,6 +462,7 @@
       return;
     }
     if (S.activeTab === '__robot') await openFile(file.id);
+    S.runFileId = file.id;
     if (stepByStep && S.stepSession) {
       await advanceSingleStep();
       return;
@@ -463,7 +478,8 @@
     setOutcome('is-running', 'Ejecutando Python…', 'El intérprete valida y simula el programa; después se reproduce el recorrido.');
     const res = await pythonEngine.runLab(code, S.scenario);
 
-    if (res.stdout && res.stdout.trim()) res.stdout.trimEnd().split('\n').forEach((l) => termWrite(l));
+    const useTrace = res.ok && Array.isArray(res.lineTrace) && res.lineTrace.length > 0;
+    if (!useTrace && res.stdout && res.stdout.trim()) res.stdout.trimEnd().split('\n').forEach((l) => termWrite(l));
 
     if (!res.ok) {
       editor.setErrorLine(res.line, res.reason);
@@ -480,6 +496,15 @@
     const summary = fs.summaryTitle
       ? { title: fs.summaryTitle, detail: fs.summaryDetail }
       : (() => { const b = Core.buildOutcomeSummary(fs); return { title: b.summaryTitle, detail: b.summaryDetail }; })();
+
+    if (useTrace) {
+      setOutcome('is-running', stepByStep ? 'Paso a paso' : 'Misión en curso',
+        stepByStep
+          ? 'Pulsa Paso para avanzar a la siguiente línea; Ejecutar continúa sin pausas.'
+          : `Siguiendo ${res.lineTrace.length} líneas ejecutadas y ${res.steps.length} acciones. Usa Detener para interrumpir.`);
+      await startPlayer(res, summary, fs.missionStatus, stepByStep);
+      return;
+    }
 
     if (stepByStep) {
       S.stepSession = { steps: res.steps, index: 0, summary, status: fs.missionStatus, result: res };
@@ -533,6 +558,10 @@
       await applyStepVisual(step);
       if (S.stopRequested) { stopped = true; break; }
     }
+    concludeRun(stopped, summary, status);
+  }
+
+  function concludeRun(stopped, summary, status) {
     if (stopped) {
       const done = physics.comps.filter((c) => c.state === 'integrada' || c.state === 'colocada');
       const t = Math.round((physics.sensors.t || 0) / 10) / 100;
@@ -580,9 +609,260 @@
   }
 
   function requestStop() {
+    if (S.player) { S.player.stopped = true; return; }
     if (!S.isRunning) return;
     S.stopRequested = true;
     physics.abort();
+  }
+
+  // ---------------------------------------------------------------- seguimiento línea a línea
+  // El intérprete registra cada línea ejecutada con su tiempo simulado, la función activa y las variables.
+  // El reproductor avanza un reloj simulado: mueve el robot con ese reloj y resalta la línea que corresponde.
+  // Las líneas que no consumen tiempo (asignaciones, if, print…) se sostienen un instante para poder leerlas.
+  const DWELL_MS = 340;
+  let followLines = true;
+  try { followLines = localStorage.getItem('spike-c5-follow') !== '0'; } catch (e) { /* sin almacenamiento */ }
+
+  function expandTrace(raw) {
+    const out = [];
+    let stack = 'módulo';
+    let vars = {};
+    let globals = {};
+    for (const [line, t, s, v] of raw) {
+      if (s) stack = s;
+      if (v) {
+        vars = v;
+        if (stack === 'módulo') globals = v;
+      }
+      out.push({ line, t, stack, vars: stack === 'módulo' ? globals : vars, globals: stack === 'módulo' ? null : globals });
+    }
+    return out;
+  }
+
+  // Una línea es "repetida" si acaba de ejecutarse (ciclos de sondeo de sensores): no se detiene en ella.
+  function isRepeat(entries, i) {
+    const e = entries[i];
+    for (let j = i - 1; j >= Math.max(0, i - 8); j -= 1) {
+      if (entries[j].line === e.line && e.t - entries[j].t < 500) return true;
+    }
+    return false;
+  }
+
+  function currentSpeed() {
+    return Number($('speed-select').value) || 1;
+  }
+
+  function startPlayer(res, summary, status, stepMode) {
+    physics.loadTimeline(res.steps);
+    const entries = expandTrace(res.lineTrace || []);
+    const lastFrameT = physics.timeline ? physics.timeline[physics.timeline.length - 1].t : 0;
+    const P = {
+      res, summary, status, entries,
+      steps: res.steps || [],
+      stepPtr: 0,
+      idx: -1,
+      shownIdx: -2,
+      playT: 0,
+      endT: Math.max(res.endTimeMs || 0, lastFrameT),
+      dwell: 0,
+      stepMode,
+      holding: false,
+      stepFrom: -1,
+      stopped: false,
+      done: false,
+      finished: false,
+      fileId: S.runFileId,
+      lines: editor.getValue().split('\n'),
+      printEvents: res.printEvents || [],
+      printPtr: 0,
+      pending: '',
+      truncated: res.lineTraceTruncated
+    };
+    S.player = P;
+    S.isRunning = true;
+    editor.setReadOnly(true);
+    $('exec-bar').hidden = false;
+    $('exec-state').textContent = stepMode ? '⏸ PASO A PASO' : '▶ EJECUTANDO';
+    $('exec-state').className = 'exec-badge is-running';
+    updatePlayerControls();
+    requestAnimationFrame(() => editor.layout());
+    return new Promise((resolve) => { P.resolve = resolve; });
+  }
+
+  function updatePlayerControls() {
+    const P = S.player;
+    if (!P) return;
+    $('run-btn').disabled = !P.stepMode;
+    $('step-btn').disabled = !P.stepMode;
+    $('stop-btn').disabled = false;
+    $('compare-btn').disabled = true;
+    $('arena-canvas').classList.remove('is-editable');
+  }
+
+  function stepPlayer() {
+    const P = S.player;
+    if (!P || !P.stepMode) return;
+    P.holding = false;
+    P.stepFrom = P.idx;
+  }
+
+  function continuePlayer() {
+    const P = S.player;
+    if (!P) return;
+    P.stepMode = false;
+    P.holding = false;
+    $('exec-state').textContent = '▶ EJECUTANDO';
+    updatePlayerControls();
+  }
+
+  function tickPlayer(dtReal) {
+    const P = S.player;
+    if (!P || P.finished) return;
+    if (P.stopped) { finishPlayer(true); return; }
+    const speed = currentSpeed();
+    if (!P.stepMode && (speed >= 99 || reducedMotionQuery.matches)) {
+      P.idx = P.entries.length - 1;
+      P.playT = P.endT;
+      P.done = true;
+    }
+    if (!P.done && !P.holding) {
+      let budget = Math.min(dtReal, 0.1) * 1000; // ms reales disponibles en este cuadro
+      let hops = 0;
+      while (budget > 0.01 && hops < 400) {
+        if (P.dwell > 0) {
+          const use = Math.min(P.dwell, budget);
+          P.dwell -= use;
+          budget -= use;
+          continue;
+        }
+        const next = P.entries[P.idx + 1];
+        if (next && next.t <= P.playT) {
+          P.idx += 1;
+          hops += 1;
+          const notable = !isRepeat(P.entries, P.idx);
+          if (P.stepMode && P.idx > P.stepFrom && notable) { P.holding = true; break; }
+          const after = P.entries[P.idx + 1];
+          if (!P.stepMode && followLines && notable && (!after || after.t === next.t)) P.dwell = DWELL_MS / speed;
+          continue;
+        }
+        if (!next && P.playT >= P.endT) { P.done = true; break; }
+        const target = next ? next.t : P.endT;
+        const reach = Math.min(target, P.playT + budget * speed);
+        budget -= (reach - P.playT) / speed;
+        P.playT = reach;
+      }
+    }
+    renderPlayer();
+    if (P.done && P.dwell <= 0) finishPlayer(false);
+  }
+
+  function inlineValues(P, e) {
+    const src = P.lines[e.line - 1] || '';
+    const code = src.replace(/#.*$/, '').replace(/(["'])(?:\\.|(?!\1).)*\1/g, '');
+    const names = [...new Set(code.match(/[A-Za-z_]\w*/g) || [])];
+    const pool = { ...(e.globals || {}), ...e.vars };
+    const parts = names.filter((n) => Object.prototype.hasOwnProperty.call(pool, n)).slice(0, 4).map((n) => `${n} = ${pool[n]}`);
+    return parts.length ? parts.join(', ') : '';
+  }
+
+  function renderVars(P, e) {
+    const prev = P.idx > 0 ? P.entries[P.idx - 1] : null;
+    const chip = (k, v, changed, dim) => `<span class="var-chip${changed ? ' is-changed' : ''}${dim ? ' is-global' : ''}"><b>${escapeHtml(k)}</b> = ${escapeHtml(v)}</span>`;
+    const locals = Object.entries(e.vars || {});
+    const globals = Object.entries(e.globals || {});
+    const prevVars = prev && prev.stack === e.stack ? prev.vars : null;
+    let html = '';
+    if (e.globals) {
+      html += `<span class="var-scope">${escapeHtml(e.stack.split(' › ').pop())}</span>`;
+      html += locals.length ? locals.map(([k, v]) => chip(k, v, prevVars && prevVars[k] !== v, false)).join('') : '<span class="var-empty">sin variables locales</span>';
+      if (globals.length) html += `<span class="var-scope">globales</span>${globals.map(([k, v]) => chip(k, v, false, true)).join('')}`;
+    } else {
+      html += '<span class="var-scope">módulo</span>';
+      html += locals.length ? locals.map(([k, v]) => chip(k, v, prevVars && prevVars[k] !== v, false)).join('') : '<span class="var-empty">sin variables aún</span>';
+    }
+    $('exec-vars').innerHTML = html;
+  }
+
+  function renderPlayer() {
+    const P = S.player;
+    physics.applyTime(P.playT);
+    let logChanged = false;
+    while (P.stepPtr < P.steps.length) {
+      const st = P.steps[P.stepPtr];
+      const fr = st.frames || [];
+      const endT = fr.length && typeof fr[fr.length - 1].t === 'number' ? fr[fr.length - 1].t : 0;
+      if (endT > P.playT && !P.done) break;
+      P.stepPtr += 1;
+      S.simState.log.push(st);
+      physics.stepEffects(st);
+      logChanged = true;
+    }
+    if (logChanged) renderLogTable();
+    flushPrints(P, P.done ? Infinity : P.idx);
+    $('exec-meta').textContent = `t = ${(P.playT / 1000).toFixed(2)} s`;
+    if (P.idx === P.shownIdx) return;
+    P.shownIdx = P.idx;
+    const e = P.entries[P.idx];
+    if (!e) return;
+    const trail = [];
+    for (let j = P.idx - 1; j >= 0 && trail.length < 2; j -= 1) {
+      const ln = P.entries[j].line;
+      if (ln !== e.line && !trail.includes(ln)) trail.push(ln);
+    }
+    // "main@69 › girar_izquierda": la línea 69 de main es la que llamó a la función actual
+    const frames = e.stack.split(' › ').map((s) => {
+      const [name, ln] = s.split('@');
+      return { name, line: ln ? Number(ln) : null };
+    });
+    const callers = frames.filter((f) => f.line).map((f) => f.line);
+    if (S.activeTab === P.fileId) editor.setActiveLine(e.line, { trail, callers, inline: inlineValues(P, e) });
+    $('exec-where').innerHTML = frames.map((f, i) => (i === frames.length - 1
+      ? `<b>${escapeHtml(f.name)}</b> · línea ${e.line}`
+      : `<span class="exec-caller">${escapeHtml(f.name)} <i>lín. ${f.line}</i></span>`)).join(' <span class="exec-sep">›</span> ');
+    $('exec-count').textContent = `paso ${P.idx + 1} de ${P.entries.length}${P.truncated ? '+' : ''}`;
+    $('exec-code').textContent = (P.lines[e.line - 1] || '').trim();
+    renderVars(P, e);
+  }
+
+  // Escribe en la terminal los print cuya línea ya se ejecutó en la reproducción.
+  function flushPrints(P, uptoIdx) {
+    while (P.printPtr < P.printEvents.length && P.printEvents[P.printPtr][0] <= uptoIdx) {
+      P.pending += P.printEvents[P.printPtr][1];
+      P.printPtr += 1;
+    }
+    const parts = P.pending.split('\n');
+    P.pending = parts.pop();
+    parts.forEach((l) => termWrite(l));
+    if (uptoIdx === Infinity && P.pending) { termWrite(P.pending); P.pending = ''; }
+  }
+
+  function finishPlayer(stopped) {
+    const P = S.player;
+    if (!P || P.finished) return;
+    P.finished = true;
+    if (!stopped) {
+      P.done = true;
+      P.playT = P.endT;
+      renderPlayer();
+    }
+    S.player = null;
+    editor.setReadOnly(false);
+    $('exec-state').textContent = stopped ? '■ DETENIDO' : (P.status === 'error' ? '● ERROR' : '✔ FINALIZADO');
+    $('exec-state').className = `exec-badge ${stopped ? 'is-stopped' : P.status === 'error' ? 'is-error' : 'is-done'}`;
+    if (stopped) {
+      S.stopRequested = true;
+    }
+    S.lastLabResult = P.res;
+    concludeRun(stopped, P.summary, P.status);
+    P.resolve();
+  }
+
+  function setFollowLines(on) {
+    followLines = on;
+    try { localStorage.setItem('spike-c5-follow', on ? '1' : '0'); } catch (e) { /* ignorar */ }
+    const b = $('follow-btn');
+    b.setAttribute('aria-pressed', String(on));
+    b.classList.toggle('is-on', on);
   }
 
   // ---------------------------------------------------------------- registro de pruebas
@@ -826,7 +1106,60 @@
     root.style.setProperty('--panel-h', `${h}px`);
   });
 
+  // ---------------------------------------------------------------- pantalla completa (simulador + código)
+  function relayout() {
+    requestAnimationFrame(() => { renderer.resize(); editor.layout(); if (S.builder) S.builder.resize(); updateTabsScroll(); });
+  }
+
+  function setFocusMode(on) {
+    document.body.classList.toggle('is-focus', on);
+    const b = $('focus-btn');
+    b.setAttribute('aria-pressed', String(on));
+    b.title = on ? 'Salir de pantalla completa (Esc)' : 'Pantalla completa: mesa grande con el código al lado';
+    $('focus-label').textContent = on ? 'Salir' : 'Pantalla completa';
+    if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => { /* el modo enfocado funciona igual sin API */ });
+    } else if (!on && document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+    relayout();
+  }
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && document.body.classList.contains('is-focus')) setFocusMode(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('is-focus') && !document.fullscreenElement) setFocusMode(false);
+  });
+
+  // ---------------------------------------------------------------- pestañas: desplazamiento sutil
+  function updateTabsScroll() {
+    const tabs = $('editor-tabs');
+    const wrap = $('tabs-wrap');
+    const max = tabs.scrollWidth - tabs.clientWidth;
+    wrap.classList.toggle('has-left', tabs.scrollLeft > 2);
+    wrap.classList.toggle('has-right', tabs.scrollLeft < max - 2);
+    const thumb = $('tabs-thumb');
+    if (max <= 2) { thumb.hidden = true; return; }
+    thumb.hidden = false;
+    const ratio = tabs.clientWidth / tabs.scrollWidth;
+    thumb.style.width = `${Math.max(30, tabs.clientWidth * ratio)}px`;
+    thumb.style.transform = `translateX(${(tabs.scrollLeft / max) * (tabs.clientWidth - Math.max(30, tabs.clientWidth * ratio))}px)`;
+  }
+  $('editor-tabs').addEventListener('wheel', (e) => {
+    const tabs = $('editor-tabs');
+    if (tabs.scrollWidth <= tabs.clientWidth) return;
+    e.preventDefault();
+    tabs.scrollBy({ left: (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY), behavior: 'auto' });
+  }, { passive: false });
+  $('editor-tabs').addEventListener('scroll', updateTabsScroll, { passive: true });
+  new ResizeObserver(updateTabsScroll).observe($('editor-tabs'));
+
   // ---------------------------------------------------------------- eventos
+  $('focus-btn').addEventListener('click', () => setFocusMode(!document.body.classList.contains('is-focus')));
+  $('follow-btn').addEventListener('click', () => setFollowLines(!followLines));
+  setFollowLines(followLines);
+  $('exec-close').addEventListener('click', () => { if (!S.player) { $('exec-bar').hidden = true; editor.layout(); } });
+
   document.querySelectorAll('.act-btn').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 
   $('file-tree').addEventListener('click', (e) => {
@@ -967,6 +1300,7 @@
   function frameLoop(ts) {
     const dt = (ts - lastTs) / 1000;
     lastTs = ts;
+    if (S.player) tickPlayer(dt);
     physics.stepPhysics(dt);
     if (S.isRunning || S.drag) updateSensorPanel();
     renderer.render(physics, S.scenario, S.simState, ts / 1000, true);

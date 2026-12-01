@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=vsc2">
+  <link rel="stylesheet" href="styles.css?v=vsc3">
   <script type="importmap">
     {
       "imports": {
@@ -19,14 +19,14 @@
       }
     }
   </script>
-  <script defer src="js/scenarios.js?v=vsc2"></script>
-  <script defer src="js/simulator-core.js?v=vsc2"></script>
-  <script defer src="js/python-engine.js?v=vsc2"></script>
-  <script defer src="js/physics.js?v=vsc2"></script>
-  <script defer src="js/renderer.js?v=vsc2"></script>
-  <script defer src="js/spike-api.js?v=vsc2"></script>
-  <script defer src="js/editor.js?v=vsc2"></script>
-  <script defer src="js/app.js?v=vsc2"></script>
+  <script defer src="js/scenarios.js?v=vsc3"></script>
+  <script defer src="js/simulator-core.js?v=vsc3"></script>
+  <script defer src="js/python-engine.js?v=vsc3"></script>
+  <script defer src="js/physics.js?v=vsc3"></script>
+  <script defer src="js/renderer.js?v=vsc3"></script>
+  <script defer src="js/spike-api.js?v=vsc3"></script>
+  <script defer src="js/editor.js?v=vsc3"></script>
+  <script defer src="js/app.js?v=vsc3"></script>
 </head>
 <body>
   <!-- ============ Barra de título ============ -->
@@ -52,13 +52,17 @@
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
         <span>Detener</span>
       </button>
-      <button type="button" id="step-btn" class="cmd-btn" title="Ejecutar una acción a la vez">
+      <button type="button" id="step-btn" class="cmd-btn" title="Paso a paso: avanza a la siguiente línea del programa">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
         <span>Paso</span>
       </button>
       <button type="button" id="reset-btn" class="cmd-btn" title="Volver el robot a la salida conservando los obstáculos">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
         <span>Reiniciar</span>
+      </button>
+      <button type="button" id="follow-btn" class="cmd-btn cmd-toggle is-on" aria-pressed="true" title="Línea a línea: se detiene un instante en cada línea para poder leerla">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><polyline points="3 10 5 12 3 14"/></svg>
+        <span>Línea a línea</span>
       </button>
       <label class="cmd-speed" title="Velocidad de reproducción">
         <span>Vel.</span>
@@ -159,9 +163,23 @@
     <!-- ============ Área de trabajo ============ -->
     <main class="work" id="work">
       <section class="editor-group" aria-label="Editor">
-        <div class="tabs" id="editor-tabs" role="tablist" aria-label="Archivos abiertos"></div>
+        <div class="tabs-wrap" id="tabs-wrap">
+          <div class="tabs" id="editor-tabs" role="tablist" aria-label="Archivos abiertos"></div>
+          <div class="tabs-thumb" id="tabs-thumb" hidden></div>
+        </div>
         <div class="breadcrumbs" id="breadcrumbs"></div>
         <div class="editor-host" id="editor-host"></div>
+        <div class="exec-bar" id="exec-bar" hidden>
+          <div class="exec-row">
+            <span class="exec-badge is-running" id="exec-state">▶ EJECUTANDO</span>
+            <span class="exec-where" id="exec-where">—</span>
+            <span class="exec-meta" id="exec-meta">t = 0.00 s</span>
+            <span class="exec-count" id="exec-count"></span>
+            <button type="button" id="exec-close" class="icon-btn" title="Ocultar seguimiento" aria-label="Ocultar seguimiento">×</button>
+          </div>
+          <code class="exec-code" id="exec-code"></code>
+          <div class="exec-vars" id="exec-vars"></div>
+        </div>
         <div class="builder-host" id="builder-host" hidden>
           <div class="builder-canvas" id="builder-canvas"></div>
           <div class="builder-card" id="builder-card" aria-live="polite">
@@ -183,10 +201,16 @@
       <section class="sim-pane" aria-label="Simulador">
         <header class="pane-head">
           <span>SIMULADOR · COHETE C#5</span>
+          <div class="pane-tools">
           <div class="seg seg-sm" role="group" aria-label="Herramienta de obstáculos">
             <button type="button" class="seg-btn obs-tool is-active" data-obs-tool="mover" title="Arrastra un obstáculo">Mover</button>
             <button type="button" class="seg-btn obs-tool" data-obs-tool="agregar" title="Clic en la mesa para agregar">Agregar</button>
             <button type="button" class="seg-btn obs-tool" data-obs-tool="eliminar" title="Clic en un obstáculo para eliminarlo">Eliminar</button>
+          </div>
+          <button type="button" id="focus-btn" class="btn btn-ghost btn-sm focus-btn" aria-pressed="false" title="Pantalla completa: mesa grande con el código al lado">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 9 4 4 9 4"/><polyline points="20 9 20 4 15 4"/><polyline points="4 15 4 20 9 20"/><polyline points="20 15 20 20 15 20"/></svg>
+            <span id="focus-label">Pantalla completa</span>
+          </button>
           </div>
         </header>
 
@@ -219,6 +243,10 @@
 
         <div class="canvas-viewport" id="canvas-viewport">
           <canvas id="arena-canvas" class="is-editable" aria-label="Mesa del Challenge #5 con el robot SPIKE Prime"></canvas>
+          <div class="sim-outcome is-idle" id="sim-outcome" aria-hidden="true">
+            <strong id="sim-outcome-title">Sistema listo</strong>
+            <span id="sim-outcome-detail"></span>
+          </div>
         </div>
         <p class="sim-hint">Arrastra un obstáculo para moverlo · clic derecho para eliminarlo · los cambios se conservan al reiniciar</p>
       </section>

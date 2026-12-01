@@ -119,5 +119,5 @@ La versión optimizada falla de forma más segura: no agota el tiempo y no acumu
   2. Agregar un obstáculo, arrastrarlo y mostrar cómo cambia la distancia (D). Eliminarlo con clic derecho.
   3. Abrir `prueba_1_color.py`, `prueba_2_contacto.py` y `prueba_3_distancia.py` y mostrar la reacción de cada sensor. Mostrar también el autocompletado escribiendo `force_sensor.`.
   4. Abrir `prueba_4_no_admitida.py`: el aviso aparece en PROBLEMAS antes de ejecutar y, al ejecutar, el error con su línea.
-  5. Ejecutar la misión inicial y luego la optimizada; usar Detener en una de ellas.
+  5. Pulsar **Pantalla completa** y ejecutar la misión inicial: el código se resalta línea a línea, con la línea de `main` que llamó a cada función, las variables y los `print` en su momento. Ejecutar luego la optimizada; usar Detener en una de ellas. Opcional: mostrar unos clics de **Paso**.
   6. Abrir el panel *PRUEBAS C#5*, pulsar *Comparar inicial vs optimizada* y exportar el CSV.
