@@ -34,7 +34,7 @@ Notas de arquitectura del Challenge #5:
    - `motor_pair.pair`, `move_for_degrees`, `move_for_time`, `move_tank_for_degrees`, `stop`; `motor.run_for_degrees` (manipulador, puerto C).
 2. **Sensores (12 pts)**, con puertos virtuales y ubicación dibujada en el robot, y lecturas en vivo en un panel:
    - Color: `color_sensor.color(port.X)` lee la marca bajo el sensor.
-   - **Fuerza/tacto (no existe aún)**: módulo `force_sensor` con `pressed(port)` y `force(port)`, activo al contactar un objeto frente al punto de montaje. El robot no atraviesa obstáculos sólidos.
+   - **Fuerza/tacto (implementado)**: módulo `force_sensor` con `pressed(port)` y `force(port)`, activo al contactar un objeto frente al punto de montaje. El robot no atraviesa obstáculos sólidos.
    - Ultrasónico: `distance_sensor.distance(port)` en **milímetros**; devuelve **-1** si no hay lectura válida (fuera de alcance, ~2000 mm). Documentarlo.
 3. **Escenario configurable (8 pts)**: zona de salida, componentes del cohete (punta y sección), zonas de ensamblaje con marcas de color; **agregar, mover y eliminar obstáculos** con el mouse antes de ejecutar; reiniciar y repetir con la misma configuración.
 4. **Intérprete (10 pts)**: botones Ejecutar y Detener; errores con número de línea; límite de iteraciones/tiempo para ciclos; rechazo claro de llamadas no admitidas.
