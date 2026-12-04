@@ -24,7 +24,7 @@ Entrega: **1 de diciembre de 2026** · 40 puntos.
 
 ## Estado (2026-11-30)
 Implementado y probado (`node tests/verify_simulator.mjs`): requisitos 1 a 6 y los entregables README.md, ejemplos/ e Informe.md.
-Pendiente del equipo: nombres en el informe, explicar el ajuste con sus palabras y grabar el video de demostración.
+Informe completo (integrantes José Baca y Michael Wong; docente José Durán García) y su versión Word `Documentación/Informe_Challenge5.docx` (estilo UAM). Video de demostración grabado (fuera del repo). Pendiente del equipo: pegar el enlace de Google Drive del video en el informe.
 Mejora opcional: elegir el lado del desvío con el ultrasónico (ver Informe §5.3).
 
 Notas de arquitectura del Challenge #5:

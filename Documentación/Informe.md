@@ -1,7 +1,8 @@
 # Informe · Challenge #5: Ensamblaje autónomo del cohete
 
 **Curso:** Fundamentos de Robótica · **Entrega:** 1 de diciembre de 2026
-**Equipo:** _[completar con los nombres de los integrantes]_
+**Integrantes:** José Baca · Michael Wong
+**Docente:** José Durán García
 **Repositorio:** https://github.com/JaBaca67/Simulador_SpikePrime_Challenge5
 
 ## 1. Resumen
@@ -37,7 +38,8 @@ El primer commit del repositorio (`51be69c`) es una copia exacta del simulador d
 
 ## 3. IA utilizada
 
-- **Herramienta:** Claude Code (Anthropic, modelo Claude Opus 5.5), ejecutado en la carpeta del proyecto. Leyó el enunciado y el código del Challenge #4, propuso el diseño, programó, ejecutó las pruebas y redactó este informe con nosotros. _[Si el equipo también usó Codex u otra IA, agregarla aquí.]_
+- **Herramienta:** Claude Code (Anthropic, modelo Claude Opus 5.5), ejecutado en la carpeta del proyecto. Leyó el enunciado y el código del Challenge #4, propuso el diseño, programó, ejecutó las pruebas y redactó este informe con nosotros.
+- **Herramienta complementaria:** Codex CLI (OpenAI), usado como segundo agente para generar la versión en Word de este informe a partir de `Informe.md`. `AGENTS.md` guarda los requisitos y la arquitectura para que ambos agentes trabajen con el mismo contexto.
 - **Forma de trabajo:** la IA propuso opciones y el equipo decidió. Algunas decisiones del equipo:
   - Usar los logotipos oficiales con un aviso de proyecto académico no afiliado.
   - Publicar el repositorio con un único autor.
@@ -65,7 +67,7 @@ Antes de este último, la IA había entregado una tabla de pendientes ordenada s
 
 **Validación.** En el escenario original, el desvío total bajó de **97 mm a 5 mm** (1 mm la sección y 4 mm la punta) sin agregar contactos. La comprobación automática está en `tests/verify_simulator.mjs` ("Misión 2/2"). Con el obstáculo en otras posiciones el desvío también bajó: de 99 a 10 mm sin obstáculo y de 97 a 13 mm con el obstáculo más cerca.
 
-_[El equipo debe explicar aquí, con sus palabras, por qué el ajuste funciona y cómo lo comprobó en el simulador.]_
+**Nuestra explicación.** El robot no «ve» con la pieza, ve con el sensor de color, y el sensor va 50 mm por detrás de la pieza que lleva la garra. Por eso, cuando el sensor apenas toca el borde verde, la pieza todavía no llegó al centro. Al avanzar 50 mm más después de ver el verde, la pieza recorre justo el tramo que le faltaba y queda en el centro de la plataforma. Lo comprobamos ejecutando las dos versiones sobre la misma mesa con el botón *Comparar inicial vs optimizada* del panel PRUEBAS C#5: el desvío pasó de 97 mm a 5 mm, sin contactos, y se repite igual cada vez que se ejecuta.
 
 ## 5. Resultados de las pruebas
 
@@ -85,6 +87,8 @@ Todas las pruebas se pueden repetir:
 | Obstáculo sólido | `move_for_degrees` largo contra un obstáculo. | El robot se detiene frente a él, registra **1 contacto**, el sensor de fuerza queda presionado y el programa continúa. |
 | Instrucción no compatible | `prueba_4_no_admitida.py`: `motor_pair.volar(PAR)`. | *Error en la línea 10: "motor_pair.volar no está admitida por el simulador"*. También se rechaza `import camara`. |
 | Control de ciclos prolongados | `prueba_5_ciclo.py`: `while True` sin salida, y un `while True` con `sleep_ms`. | El primero se corta por el límite de **200 000 líneas** y el segundo por el de **300 s simulados**; ambos indican la línea. |
+
+**Corrección durante la revisión final.** Al grabar el video detectamos que los botones *Comparar inicial vs optimizada*, *Exportar CSV* y *Limpiar* del panel PRUEBAS C#5 habían quedado sin manejador desde el rediseño de la interfaz (commit `3b02890`). Se reconectaron en `js/app.js` y se agregó una prueba en `tests/verify_simulator.mjs` que verifica que cada botón con id tenga manejador.
 
 ### 5.2 Versión inicial frente a optimizada (mismo escenario)
 
@@ -132,11 +136,11 @@ La versión optimizada falla de forma más segura: no agota el tiempo y no acumu
 - **Programas de la misión:** `ejemplos/mision_inicial.py` y `ejemplos/mision_optimizada.py`.
 - **Pruebas automáticas:** `node tests/verify_simulator.mjs`.
 - **Tabla exportable:** panel *PRUEBAS C#5* → *Exportar CSV*.
-- **Video de demostración** _[pendiente de grabar por el equipo]_. Guion sugerido, de unos 3 minutos:
-  1. Abrir el simulador y mostrar la mesa, el panel de sensores y el **visor 3D de armado** (ícono de robot), recorriendo los pasos de los sensores D, E y F.
-  2. Agregar un obstáculo, arrastrarlo y mostrar cómo cambia la distancia (D). Eliminarlo con clic derecho.
-  3. Abrir `prueba_1_color.py`, `prueba_2_contacto.py` y `prueba_3_distancia.py` y mostrar la reacción de cada sensor. Mostrar también el autocompletado escribiendo `force_sensor.`.
-  4. Abrir `prueba_4_no_admitida.py`: el aviso aparece en PROBLEMAS antes de ejecutar y, al ejecutar, el error con su línea.
-  5. Pulsar **Pantalla completa** y ejecutar la misión inicial: el código se resalta línea a línea, con la línea de `main` que llamó a cada función, las variables y los `print` en su momento. Ejecutar luego la optimizada; usar Detener en una de ellas. Opcional: mostrar unos clics de **Paso**.
-  6. Abrir el panel *PRUEBAS C#5*, pulsar *Comparar inicial vs optimizada* y exportar el CSV.
-  7. Opcional (extensión): elegir el reto Marte, ejecutar `solucion_marte.py` y mostrar las metas cumplidas; en el visor 3D, hacer clic en el sensor D y pulsar *Emitir pulso*.
+- **Video de demostración** (2 min 34 s): _[pegar aquí el enlace de Google Drive]_. Escenas:
+  1. Presentación de la interfaz: editor, mesa, zona de salida, piezas y plataforma.
+  2. Ingreso de código: archivo nuevo y autocompletado de `force_sensor.`.
+  3. Configuración de un obstáculo: se agrega, se arrastra frente al robot (la distancia D cambia de 298 a 88 y 68 mm) y se elimina con clic derecho.
+  4. Los tres sensores: `prueba_2_contacto.py` y `prueba_1_color.py` (color azul → blanco → amarillo, distancia hasta -1, contacto con la sección).
+  5. Instrucción no compatible (`motor_pair.volar`, línea 10) y ciclo infinito cortado en 200 000 líneas.
+  6. Misión autónoma optimizada con seguimiento línea a línea: 2/2 operaciones en 18,2 s, sin contactos.
+  7. Comparación inicial vs optimizada en el panel PRUEBAS C#5: 31,96 s / 97 mm frente a 18,21 s / 5 mm.
