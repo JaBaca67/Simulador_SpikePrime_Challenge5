@@ -398,6 +398,16 @@ console.log('\n=== Challenge #5 · Sensores, escenario configurable, intérprete
     }
     console.log(`PASS Retos espaciales resueltos con todas sus metas: ${resumen.join(' · ')}`);
   }
+
+  // Interfaz: cada botón con id del index.html tiene un manejador en app.js (evita botones muertos)
+  {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+    const ids = [...html.matchAll(/<button[^>]*\sid="([^"]+)"/g)].map((m) => m[1]);
+    const sinManejador = ids.filter((id) => !app.includes(`$('${id}').addEventListener`) && !app.includes(`$('${id}').onclick`));
+    assert.deepEqual(sinManejador, [], `Botones sin manejador: ${sinManejador.join(', ')}`);
+    console.log(`PASS Interfaz: los ${ids.length} botones con id tienen manejador (incluye Comparar, Exportar CSV y Limpiar)`);
+  }
 }
 
 console.log('\nTodas las verificaciones pasaron correctamente.');

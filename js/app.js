@@ -1511,6 +1511,9 @@
     if (item && !S.isRunning) openFile(item.dataset.file);
   });
   $('new-file-btn').addEventListener('click', newFile);
+  $('compare-btn').addEventListener('click', compareMissions);
+  $('export-csv-btn').addEventListener('click', exportRunsCsv);
+  $('clear-runs-btn').addEventListener('click', () => { S.runs = []; renderRunsTable(); });
 
   $('editor-tabs').addEventListener('click', (e) => {
     const close = e.target.closest('[data-close]');
